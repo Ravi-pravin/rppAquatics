@@ -1,0 +1,80 @@
+body {
+  background-color: #4f4f4f;
+}
+
+/* ================= NAV ================= */
+
+.navSectionHome {
+    background-color: #4f4f4f;
+    position: fixed; /* stays at top */
+    top: 0;
+    left: 0;
+    width: 100%; /* important */
+    z-index: 9999; /* ensures it stays above other elements */
+}
+
+.navSection {
+    background-color: #4f4f4f;
+}
+
+.logo {
+  height: 70px;
+}
+.nav-items {
+  gap: 1rem;
+}
+
+/* Mobile Menu */
+@media (max-width: 768px) {
+  .nav-items {
+    display: none !important;
+    flex-direction: column;
+    background: #fff;
+    position: absolute;
+    top: 70px;
+    right: 0;
+    width: 100%;
+    padding: 1rem;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+  }
+  .nav-items.show {
+    display: flex !important;
+  }
+  .nav-items .div {
+    justify-content: flex-start;
+    padding: 0.5rem 0;
+  }
+  .nav-toggle {
+    display: block;
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+}
+
+/* ================= HERO ================= */
+.heroSection {
+  background-image: url(./assets/images/hero.jpeg);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  padding: 17rem 0rem;
+}
+.heroSection h1 {
+  color: #f0f8ff;
+}
+
+/* ================= PRODUCT ================= */
+.categoryimg {
+  height: 10rem;
+}
+.card-img-top {
+  height: 15rem;
+  width: 10rem;
+}
+
+/* ================= CONTACT ================= */
+.contactimgs {
+  height: 4rem;
+}
