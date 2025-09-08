@@ -5,13 +5,15 @@ body {
 /* ================= NAV ================= */
 
 .navSectionHome {
-    background-color: #4f4f4f;
-    position: fixed; /* stays at top */
+    position: fixed;   /* instead of sticky */
     top: 0;
     left: 0;
-    width: 100%; /* important */
-    z-index: 9999; /* ensures it stays above other elements */
+    width: 100%;
+    z-index: 1030;
+    background-color: #4f4f4f;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
 }
+
 
 .navSection {
     background-color: #4f4f4f;
@@ -59,10 +61,11 @@ body {
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
-  padding: 17rem 0rem;
+  padding: 20.2rem 0rem;
 }
 .heroSection h1 {
   color: #f0f8ff;
+  z-index: 100;
 }
 
 /* ================= PRODUCT ================= */
