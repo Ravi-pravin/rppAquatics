@@ -1,0 +1,530 @@
+import { after, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import jsonwebtoken from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { authorizeRoles } from '../src/middlewares/authorizeRoles.js';
+
+// These must be set before the application modules are imported, because
+// config/env.js validates the environment at module load time.
+process.env.NODE_ENV = 'test';
+process.env.PORT = '5099';
+process.env.CLIENT_URL = 'http://localhost:5173';
+process.env.RATE_LIMIT_WINDOW_MS = '900000';
+process.env.RATE_LIMIT_MAX = '10000';
+process.env.AUTH_RATE_LIMIT_WINDOW_MS = '900000';
+process.env.AUTH_RATE_LIMIT_MAX = '10000';
+process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/rpp_aquatics_test';
+process.env.JWT_SECRET = 'integration-test-only-jwt-secret-value-1234567890';
+process.env.JWT_EXPIRES_IN = '1h';
+process.env.COOKIE_SAME_SITE = 'lax';
+process.env.COOKIE_SECURE = 'false';
+
+const TRUSTED_ORIGIN = 'http://localhost:5173';
+const VALID_PASSWORD = 'Password123!';
+const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+let app;
+let User;
+let env;
+let memoryServer;
+let server;
+let baseUrl;
+
+const unsafeHeaders = {
+  origin: TRUSTED_ORIGIN,
+  'x-requested-with': 'XMLHttpRequest',
+};
+
+const buildCookieHeader = (cookies) =>
+  Object.entries(cookies)
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `${name}=${value}`)
+    .join('; ');
+
+const cookiesFrom = (response) => {
+  const cookies = {};
+
+  for (const setCookie of response.setCookies) {
+    const [pair] = setCookie.split(';');
+    const separatorIndex = pair.indexOf('=');
+    const name = pair.slice(0, separatorIndex).trim();
+    const value = pair.slice(separatorIndex + 1);
+
+    if (!(name in cookies) || value) {
+      cookies[name] = value;
+    }
+  }
+
+  return cookies;
+};
+
+const api = async (path, { method = 'GET', body, cookies = {}, headers = {} } = {}) => {
+  const requestHeaders = { ...headers };
+
+  if (body !== undefined) {
+    requestHeaders['content-type'] = 'application/json';
+  }
+
+  if (Object.keys(cookies).length > 0) {
+    requestHeaders.cookie = buildCookieHeader(cookies);
+  }
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  let parsedBody = null;
+
+  try {
+    parsedBody = await response.json();
+  } catch {
+    parsedBody = null;
+  }
+
+  return {
+    status: response.status,
+    body: parsedBody,
+    setCookies: response.headers.getSetCookie(),
+  };
+};
+
+const register = (overrides = {}) =>
+  api('/api/v1/auth/register', {
+    method: 'POST',
+    headers: unsafeHeaders,
+    body: {
+      name: 'Test User',
+      email: 'test.user@example.com',
+      password: VALID_PASSWORD,
+      ...overrides,
+    },
+  });
+
+const login = (email, password) =>
+  api('/api/v1/auth/login', {
+    method: 'POST',
+    headers: unsafeHeaders,
+    body: { email, password },
+  });
+
+// Exercises authorizeRoles directly so role checks are covered without
+// exposing a test-only admin route in the production router.
+const runRoleMiddleware = (user, ...allowedRoles) => {
+  const res = {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+  let nextCalled = false;
+
+  authorizeRoles(...allowedRoles)({ user }, res, () => {
+    nextCalled = true;
+  });
+
+  return { statusCode: res.statusCode, body: res.body, nextCalled };
+};
+
+before(async () => {
+  memoryServer = await MongoMemoryServer.create();
+  await mongoose.connect(memoryServer.getUri('rpp_aquatics_test'));
+
+  ({ default: app } = await import('../src/app.js'));
+  ({ default: User } = await import('../src/modules/users/user.model.js'));
+  ({ default: env } = await import('../src/config/env.js'));
+
+  server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+});
+
+beforeEach(async () => {
+  await User.deleteMany({});
+});
+
+after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  await mongoose.disconnect();
+
+  if (memoryServer) {
+    await memoryServer.stop();
+  }
+});
+
+describe('Authentication API', () => {
+  it('registers a customer and stores only a hashed password', async () => {
+    const response = await register({ email: 'New.User@Example.COM' });
+
+    assert.equal(response.status, 201);
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.data.user.email, 'new.user@example.com');
+    assert.equal(response.body.data.user.role, 'customer');
+    assert.equal(response.body.data.user.isActive, true);
+    assert.ok(response.body.data.user.id);
+    assert.equal(JSON.stringify(response.body).includes('password'), false);
+
+    const storedUser = await User.findOne({ email: 'new.user@example.com' }).select('+password');
+
+    assert.ok(storedUser.password.startsWith('$2'));
+    assert.notEqual(storedUser.password, VALID_PASSWORD);
+    assert.equal(await User.countDocuments(), 1);
+  });
+
+  it('rejects duplicate registrations, including different casing', async () => {
+    const first = await register({ email: 'duplicate@example.com' });
+    const second = await register({ email: 'DUPLICATE@example.com' });
+
+    assert.equal(first.status, 201);
+    assert.equal(second.status, 409);
+    assert.equal(second.body.success, false);
+    assert.equal(await User.countDocuments(), 1);
+  });
+
+  it('rejects role escalation through public registration', async () => {
+    const response = await register({ email: 'escalate@example.com', role: 'admin' });
+
+    assert.equal(response.status, 400);
+    assert.equal(response.body.success, false);
+    assert.equal(await User.countDocuments({ role: 'admin' }), 0);
+    assert.equal(await User.countDocuments(), 0);
+  });
+
+  it('logs in with valid credentials and issues httpOnly auth and readable CSRF cookies', async () => {
+    await register({ email: 'login@example.com' });
+
+    const response = await login('login@example.com', VALID_PASSWORD);
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.data.user.email, 'login@example.com');
+    assert.equal(JSON.stringify(response.body).includes('password'), false);
+
+    const authCookie = response.setCookies.find((cookie) =>
+      cookie.startsWith(`${env.cookieName}=`)
+    );
+    const csrfCookie = response.setCookies.find((cookie) =>
+      cookie.startsWith(`${env.csrfCookieName}=`)
+    );
+
+    assert.ok(authCookie, 'expected an auth cookie');
+    assert.match(authCookie, /HttpOnly/i);
+    assert.match(authCookie, /SameSite=Lax/i);
+    assert.ok(csrfCookie, 'expected a CSRF cookie');
+    assert.doesNotMatch(csrfCookie, /HttpOnly/i);
+  });
+
+  it('rejects an incorrect password with a generic response', async () => {
+    await register({ email: 'wrong-password@example.com' });
+
+    const response = await login('wrong-password@example.com', 'WrongPassword123!');
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.message, 'Invalid email or password');
+    assert.equal(
+      response.setCookies.some((cookie) => cookie.startsWith(`${env.cookieName}=`)),
+      false
+    );
+  });
+
+  it('rejects an unknown email with the same generic response', async () => {
+    const unknown = await login('nobody@example.com', VALID_PASSWORD);
+    const wrongPassword = await login('nobody-else@example.com', 'WrongPassword123!');
+
+    assert.equal(unknown.status, 401);
+    assert.equal(unknown.body.message, 'Invalid email or password');
+    assert.equal(wrongPassword.body.message, unknown.body.message);
+  });
+
+  it('rejects an inactive user at login', async () => {
+    await User.create({
+      name: 'Inactive User',
+      email: 'inactive@example.com',
+      password: VALID_PASSWORD,
+      isActive: false,
+    });
+
+    const response = await login('inactive@example.com', VALID_PASSWORD);
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.message, 'Invalid email or password');
+  });
+
+  it('rejects /me when the authentication cookie is missing', async () => {
+    const response = await api('/api/v1/auth/me');
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.success, false);
+  });
+
+  it('rejects an invalid JWT', async () => {
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: 'not-a-valid-jwt' },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.success, false);
+  });
+
+  it('rejects an expired JWT', async () => {
+    const user = await User.create({
+      name: 'Expired User',
+      email: 'expired@example.com',
+      password: VALID_PASSWORD,
+    });
+
+    const expiredToken = jsonwebtoken.sign({ sub: user._id.toString() }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: '-1s',
+      issuer: env.jwtIssuer,
+      audience: env.jwtAudience,
+    });
+
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: expiredToken },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.success, false);
+  });
+
+  it('rejects a JWT signed with the wrong secret', async () => {
+    const user = await User.create({
+      name: 'Wrong Secret User',
+      email: 'wrong-secret@example.com',
+      password: VALID_PASSWORD,
+    });
+
+    const token = jsonwebtoken.sign(
+      { sub: user._id.toString() },
+      'a-different-secret-value-that-is-long-enough-123456',
+      {
+        algorithm: 'HS256',
+        expiresIn: '1h',
+        issuer: env.jwtIssuer,
+        audience: env.jwtAudience,
+      }
+    );
+
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: token },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.success, false);
+  });
+
+  it('rejects a JWT with the wrong issuer', async () => {
+    const user = await User.create({
+      name: 'Wrong Issuer User',
+      email: 'wrong-issuer@example.com',
+      password: VALID_PASSWORD,
+    });
+
+    const token = jsonwebtoken.sign({ sub: user._id.toString() }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: '1h',
+      issuer: 'some-other-issuer',
+      audience: env.jwtAudience,
+    });
+
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: token },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.success, false);
+  });
+
+  it('rejects a JWT with the wrong audience', async () => {
+    const user = await User.create({
+      name: 'Wrong Audience User',
+      email: 'wrong-audience@example.com',
+      password: VALID_PASSWORD,
+    });
+
+    const token = jsonwebtoken.sign({ sub: user._id.toString() }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: '1h',
+      issuer: env.jwtIssuer,
+      audience: 'some-other-audience',
+    });
+
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: token },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.success, false);
+  });
+
+  it('returns the current user from /me without a password hash', async () => {
+    await register({ email: 'me@example.com', name: 'Me User' });
+    const loginResponse = await login('me@example.com', VALID_PASSWORD);
+    const cookies = cookiesFrom(loginResponse);
+
+    const response = await api('/api/v1/auth/me', { cookies });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.user.email, 'me@example.com');
+    assert.equal(response.body.data.user.name, 'Me User');
+    assert.equal(response.body.data.user.role, 'customer');
+    assert.equal(JSON.stringify(response.body).includes('password'), false);
+  });
+
+  it('denies a customer role through the authorization middleware', () => {
+    const result = runRoleMiddleware({ role: 'customer' }, 'admin');
+
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.body.success, false);
+  });
+
+  it('allows an admin role through the authorization middleware', () => {
+    const result = runRoleMiddleware({ role: 'admin' }, 'admin');
+
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.body, null);
+  });
+
+  it('rejects authorization when no user is attached', () => {
+    const result = runRoleMiddleware(undefined, 'admin');
+
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 401);
+    assert.equal(result.body.success, false);
+  });
+
+  it('clears the authentication and CSRF cookies on logout', async () => {
+    await register({ email: 'logout@example.com' });
+    const loginResponse = await login('logout@example.com', VALID_PASSWORD);
+    const cookies = cookiesFrom(loginResponse);
+
+    const response = await api('/api/v1/auth/logout', {
+      method: 'POST',
+      headers: { ...unsafeHeaders, 'x-csrf-token': cookies[env.csrfCookieName] },
+      cookies,
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.success, true);
+
+    const clearedAuthCookie = response.setCookies.find((cookie) =>
+      cookie.startsWith(`${env.cookieName}=`)
+    );
+    const clearedCsrfCookie = response.setCookies.find((cookie) =>
+      cookie.startsWith(`${env.csrfCookieName}=`)
+    );
+
+    assert.ok(clearedAuthCookie);
+    assert.match(clearedAuthCookie, /Expires=Thu, 01 Jan 1970/);
+    assert.ok(clearedCsrfCookie);
+    assert.match(clearedCsrfCookie, /Expires=Thu, 01 Jan 1970/);
+  });
+
+  it('rejects an authenticated state change without the CSRF token', async () => {
+    await register({ email: 'csrf@example.com' });
+    const loginResponse = await login('csrf@example.com', VALID_PASSWORD);
+
+    const response = await api('/api/v1/auth/logout', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      cookies: cookiesFrom(loginResponse),
+    });
+
+    assert.equal(response.status, 403);
+    assert.equal(response.body.success, false);
+  });
+
+  it('rejects state-changing requests from an untrusted origin', async () => {
+    const response = await api('/api/v1/auth/register', {
+      method: 'POST',
+      headers: {
+        origin: 'https://evil.example.com',
+        'x-requested-with': 'XMLHttpRequest',
+      },
+      body: {
+        name: 'Attacker',
+        email: 'attacker@example.com',
+        password: VALID_PASSWORD,
+      },
+    });
+
+    assert.equal(response.status, 403);
+    assert.equal(await User.countDocuments(), 0);
+  });
+
+  it('provisions an admin once and does not overwrite it on re-run', async () => {
+    const adminEmail = 'provisioned-admin@example.com';
+    const adminPassword = 'ProvisionPass123!';
+    const adminDatabase = 'rpp_admin_provisioning_test';
+    const scriptEnvironment = {
+      ...process.env,
+      MONGODB_URI: memoryServer.getUri(adminDatabase),
+      ADMIN_NAME: 'Provisioned Admin',
+      ADMIN_EMAIL: adminEmail,
+      ADMIN_PASSWORD: adminPassword,
+    };
+
+    const firstRun = execFileSync(process.execPath, ['scripts/createAdmin.js'], {
+      cwd: serverRoot,
+      env: scriptEnvironment,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+
+    assert.match(firstRun, /Admin account provisioned/);
+    assert.equal(firstRun.includes(adminPassword), false);
+
+    const adminCollection = mongoose.connection.useDb(adminDatabase).collection('users');
+    const createdAdmin = await adminCollection.findOne({ email: adminEmail });
+
+    assert.ok(createdAdmin);
+    assert.equal(createdAdmin.role, 'admin');
+    assert.ok(createdAdmin.password.startsWith('$2'));
+    assert.notEqual(createdAdmin.password, adminPassword);
+
+    const secondRun = execFileSync(process.execPath, ['scripts/createAdmin.js'], {
+      cwd: serverRoot,
+      env: scriptEnvironment,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+
+    assert.match(secondRun, /already exists/);
+    assert.equal(secondRun.includes(adminPassword), false);
+
+    const unchangedAdmin = await adminCollection.findOne({ email: adminEmail });
+
+    assert.equal(unchangedAdmin.role, 'admin');
+    assert.equal(unchangedAdmin.password, createdAdmin.password);
+  });
+
+  it('keeps the health and readiness endpoints working', async () => {
+    const health = await api('/api/v1/health');
+    const readiness = await api('/api/v1/health/ready');
+
+    assert.equal(health.status, 200);
+    assert.equal(health.body.success, true);
+    assert.equal(readiness.status, 200);
+    assert.equal(readiness.body.data.database, 'connected');
+  });
+});

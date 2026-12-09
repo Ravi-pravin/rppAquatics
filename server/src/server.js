@@ -10,7 +10,7 @@ let server;
 let isShuttingDown = false;
 
 const safeErrorMessage = (error) =>
-  redactSensitiveData(error?.message || String(error), [env.mongodbUri]);
+  redactSensitiveData(error?.message || String(error), [env.mongodbUri, env.jwtSecret]);
 
 const closeHttpServer = () =>
   new Promise((resolve, reject) => {
@@ -102,6 +102,7 @@ process.on('uncaughtException', (error) => {
   console.error(
     `Uncaught exception: ${redactSensitiveData(error?.stack || error?.message || String(error), [
       env.mongodbUri,
+      env.jwtSecret,
     ])}`
   );
   void shutdown('uncaughtException', 1);
