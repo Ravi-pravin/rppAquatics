@@ -1,0 +1,24 @@
+{
+  "name": "rppaquatics",
+  "version": "1.0.0",
+  "description": "",
+  "main": "auth-api.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "vite --open",
+    "dev": "vite --open"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ravi-pravin/rppAquatics.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Ravi-pravin/rppAquatics/issues"
+  },
+  "homepage": "https://github.com/Ravi-pravin/rppAquatics#readme",
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

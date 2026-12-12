@@ -169,6 +169,8 @@ const refreshSession = async () => {
 profileButton?.addEventListener('click', openModal);
 profileButton?.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
+    // Native <button> elements already trigger click on Enter/Space.
+    if (profileButton.tagName.toLowerCase() === 'button') return;
     event.preventDefault();
     openModal();
   }
