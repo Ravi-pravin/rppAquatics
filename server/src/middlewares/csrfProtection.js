@@ -14,6 +14,10 @@ const normalizeOrigin = (value) => {
 
 const trustedOrigins = new Set([normalizeOrigin(env.clientUrl)].filter(Boolean));
 
+if (env.corsAllowLocalhost) {
+  trustedOrigins.add('http://localhost:5173');
+}
+
 const getRequestOrigin = (req) => {
   const origin = req.get('origin');
 
