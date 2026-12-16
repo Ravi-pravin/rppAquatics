@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as authApi from '../api/authApi.js';
+import { clearCsrfToken, fetchCsrfToken } from '../api/client.js';
+import { isUnauthorized } from '../api/errors.js';
+import { AuthContext } from './authContext.js';
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const didInitialize = useRef(false);
+
+  const restoreSession = useCallback(async () => {
+    try {
+      const response = await authApi.getCurrentUser();
+      const currentUser = response.data?.data?.user ?? null;
+
+      setUser(currentUser);
+      return currentUser;
+    } catch (error) {
+      if (!isUnauthorized(error)) {
+        clearCsrfToken();
+      }
+
+      setUser(null);
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (didInitialize.current) {
+      return;
+    }
+
+    didInitialize.current = true;
+
+    const initialize = async () => {
+      try {
+        await fetchCsrfToken();
+      } catch {
+        clearCsrfToken();
+      }
+
+      await restoreSession();
+    };
+
+    initialize();
+  }, [restoreSession]);
+
+  const login = useCallback(async (credentials) => {
+    const response = await authApi.login(credentials);
+    const authenticatedUser = response.data?.data?.user ?? null;
+
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  }, []);
+
+  const register = useCallback((details) => authApi.register(details), []);
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch (error) {
+      if (!isUnauthorized(error)) {
+        throw error;
+      }
+    }
+
+    setUser(null);
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      user,
+      isLoading,
+      isAuthenticated: Boolean(user),
+      login,
+      register,
+      logout,
+      restoreSession,
+    }),
+    [isLoading, login, logout, register, restoreSession, user]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
