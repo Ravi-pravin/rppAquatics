@@ -7,6 +7,7 @@ import jsonwebtoken from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { authorizeRoles } from '../src/middlewares/authorizeRoles.js';
+import { signAccessToken } from '../src/modules/auth/auth.tokens.js';
 
 // These must be set before the application modules are imported, because
 // config/env.js validates the environment at module load time.
@@ -266,6 +267,27 @@ describe('Authentication API', () => {
 
     assert.equal(response.status, 401);
     assert.equal(response.body.message, 'Invalid email or password');
+  });
+
+  it('rejects /me with a valid token for an inactive user', async () => {
+    const user = await User.create({
+      name: 'Inactive Session User',
+      email: 'inactive-session@example.com',
+      password: VALID_PASSWORD,
+      isActive: false,
+    });
+
+    const token = signAccessToken(user._id);
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: token },
+    });
+
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: 'Authentication required',
+    });
+    assert.equal(response.body.data, undefined);
   });
 
   it('rejects /me when the authentication cookie is missing', async () => {
