@@ -413,6 +413,64 @@ describe('Authentication API', () => {
     assert.equal(result.body.success, false);
   });
 
+  it('rejects authorizeRoles() with no arguments at setup time', () => {
+    assert.throws(() => authorizeRoles(), TypeError);
+  });
+
+  it('rejects an empty array passed as an allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles([]), TypeError);
+  });
+
+  it('rejects a nested array of roles at setup time', () => {
+    assert.throws(() => authorizeRoles(['admin']), TypeError);
+  });
+
+  it('rejects an undefined allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles(undefined), TypeError);
+  });
+
+  it('rejects a null allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles(null), TypeError);
+  });
+
+  it('rejects an empty string allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles(''), TypeError);
+  });
+
+  it('rejects an unknown role name at setup time', () => {
+    assert.throws(() => authorizeRoles('superadmin'), TypeError);
+  });
+
+  it('allows a customer role when customer access is permitted', () => {
+    const result = runRoleMiddleware({ role: 'customer' }, 'customer');
+
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.body, null);
+  });
+
+  it('allows an admin role when admin access is permitted', () => {
+    const result = runRoleMiddleware({ role: 'admin' }, 'admin');
+
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.statusCode, 200);
+  });
+
+  it('rejects a request when req.user.role is missing', () => {
+    const result = runRoleMiddleware({}, 'admin');
+
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.body.success, false);
+  });
+
+  it('rejects a request when req.user.role is unexpected', () => {
+    const result = runRoleMiddleware({ role: 'superadmin' }, 'admin');
+
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.body.success, false);
+  });
+
   it('clears the authentication and CSRF cookies on logout', async () => {
     await register({ email: 'logout@example.com' });
     const loginResponse = await login('logout@example.com', VALID_PASSWORD);
