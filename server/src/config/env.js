@@ -61,6 +61,7 @@ const envSchema = z.object({
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   COOKIE_DOMAIN: z.string().trim().max(253).optional(),
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  CORS_ALLOW_LOCALHOST: z.enum(['true', 'false']).default('false'),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce
     .number()
     .int()
@@ -95,6 +96,7 @@ if (isProduction && data.COOKIE_SECURE === 'false') {
 }
 
 const cookieSecure = data.COOKIE_SECURE ? data.COOKIE_SECURE === 'true' : isProduction;
+const corsAllowLocalhost = data.CORS_ALLOW_LOCALHOST === 'true';
 
 if (data.COOKIE_SAME_SITE === 'none' && !cookieSecure) {
   console.error(
@@ -134,6 +136,7 @@ const env = {
   cookieSameSite: data.COOKIE_SAME_SITE,
   cookieDomain: data.COOKIE_DOMAIN || undefined,
   cookieSecure,
+  corsAllowLocalhost,
   authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
   authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
 };

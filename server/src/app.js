@@ -17,10 +17,7 @@ app.set('trust proxy', 1);
 app.use(helmet());
 app.use(
   cors({
-    origin:
-      env.nodeEnv === 'development'
-        ? [env.clientUrl, 'http://localhost:5173']
-        : env.clientUrl,
+    origin: env.corsAllowLocalhost ? [env.clientUrl, 'http://localhost:5173'] : env.clientUrl,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Requested-With'],
