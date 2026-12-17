@@ -31,7 +31,13 @@ export default function AccountPage() {
   };
 
   if (!user) {
-    return null;
+    return (
+      <div className="container">
+        <p role="status" aria-live="polite">
+          Loading your account...
+        </p>
+      </div>
+    );
   }
 
   return (
