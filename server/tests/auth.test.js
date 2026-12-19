@@ -306,6 +306,15 @@ describe('Authentication API', () => {
     assert.equal(response.body.success, false);
   });
 
+  it('rejects a validly signed token with a malformed subject', async () => {
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: signAccessToken('not-an-object-id') },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.message, 'Authentication required');
+  });
+
   it('rejects an expired JWT', async () => {
     const user = await User.create({
       name: 'Expired User',

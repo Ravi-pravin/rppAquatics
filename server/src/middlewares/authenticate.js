@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import env from '../config/env.js';
 import User from '../modules/users/user.model.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -24,17 +25,11 @@ export const authenticate = asyncHandler(async (req, res, next) => {
     return respondUnauthorized(res);
   }
 
-  if (!payload?.sub) {
+  if (typeof payload?.sub !== 'string' || !mongoose.isValidObjectId(payload.sub)) {
     return respondUnauthorized(res);
   }
 
-  let user;
-
-  try {
-    user = await User.findById(payload.sub);
-  } catch {
-    return respondUnauthorized(res);
-  }
+  const user = await User.findById(payload.sub);
 
   if (!user || !user.isActive) {
     return respondUnauthorized(res);

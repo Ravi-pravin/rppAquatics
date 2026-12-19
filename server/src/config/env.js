@@ -68,6 +68,13 @@ const envSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  RAZORPAY_KEY_ID: z
+    .string()
+    .trim()
+    .min(1)
+    .optional(),
+  RAZORPAY_KEY_SECRET: z.string().trim().min(1).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -139,6 +146,9 @@ const env = {
   corsAllowLocalhost,
   authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
   authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
+  razorpayKeyId: data.RAZORPAY_KEY_ID,
+  razorpayKeySecret: data.RAZORPAY_KEY_SECRET,
+  razorpayWebhookSecret: data.RAZORPAY_WEBHOOK_SECRET,
 };
 
 export default env;
