@@ -1,7 +1,21 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
 
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
+const configDirectory = fileURLToPath(new URL('.', import.meta.url))
+
+export default defineConfig(({ mode }) => {
+  const environment = loadEnv(mode, configDirectory, '')
+  if (mode === 'production' && !environment.VITE_API_BASE_URL) {
+    throw new Error('VITE_API_BASE_URL must be set for production builds.')
+  }
+
+  return {
+    plugins: [react()],
+    test: {
+      environment: 'jsdom',
+      include: ['tests/**/*.ui.test.jsx'],
+    },
+  }
 })

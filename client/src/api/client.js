@@ -4,7 +4,9 @@ import { API_PREFIX } from '../utils/constants.js';
 const SAFE_METHODS = new Set(['get', 'head', 'options']);
 const CSRF_ERROR_MESSAGE = 'Invalid or missing CSRF token';
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+const apiBaseUrl =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? 'http://localhost:5000' : '');
 
 if (!apiBaseUrl) {
   throw new Error('VITE_API_BASE_URL is required for the RPP Aquatics client.');

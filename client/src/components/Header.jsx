@@ -1,14 +1,22 @@
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../hooks/useApp.js';
+import { useCart } from '../hooks/useCart.js';
+import { useWishlist } from '../hooks/useWishlist.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export default function Header() {
   const { appName, tagline, navLinks } = useApp();
   const { isAuthenticated, user } = useAuth();
+  const { itemCount } = useCart();
+  const { itemCount: wishlistCount } = useWishlist();
 
-  const visibleLinks = isAuthenticated
-    ? navLinks.filter((link) => link.to === '/account')
-    : navLinks.filter((link) => link.to !== '/account');
+  const visibleLinks = navLinks.filter((link) => {
+    if (link.visibility === 'auth') return isAuthenticated;
+    if (link.visibility === 'guest') return !isAuthenticated;
+    if (link.visibility === 'admin') return user?.role === 'admin';
+    if (link.visibility === 'customer') return isAuthenticated && user?.role === 'customer';
+    return true;
+  });
 
   const firstName = user?.name?.trim().split(/\s+/)[0];
 
@@ -30,9 +38,16 @@ export default function Header() {
             <NavLink
               key={link.to}
               to={link.to}
+              end={link.to === '/'}
               className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
             >
-              {link.to === '/account' && firstName ? firstName : link.label}
+              {link.to === '/account' && firstName
+                ? firstName
+                : link.to === '/cart' && itemCount > 0
+                  ? `${link.label} (${itemCount})`
+                  : link.to === '/wishlist' && wishlistCount > 0
+                    ? `${link.label} (${wishlistCount})`
+                  : link.label}
             </NavLink>
           ))}
         </nav>
