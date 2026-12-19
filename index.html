@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="RPP Aquatics — your trusted destination for aquarium fish, live plants, aquascaping essentials, and aquarium supplies." />
+  <link rel="icon" type="image/jpeg" href="./assets/images/logo.jpg" />
+  <link rel="apple-touch-icon" href="./assets/images/logo.jpg" />
   <title>RPP Aquatics | Aquarium Fish, Plants &amp; Supplies</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -37,27 +39,29 @@
           </div>
 
           <ul class="nav-links">
-            <li><a class="nav-link" href="#home">Home</a></li>
-            <li><a class="nav-link" href="#categories">Categories</a></li>
-            <li><a class="nav-link" href="#featured">Featured</a></li>
-            <li><a class="nav-link" href="#about">About</a></li>
-            <li><a class="nav-link" href="#contact">Contact</a></li>
+            <li><a class="nav-link" href="./index.html#home">Home</a></li>
+            <li><a class="nav-link" href="./products.html">Products</a></li>
+            <li><a class="nav-link" href="./about.html">About Us</a></li>
           </ul>
 
           <div class="nav-actions">
-            <button class="nav-item nav-icon-btn" id="searchToggleBtn" type="button" aria-label="Search" aria-expanded="false" aria-controls="navSearchBar">
-              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-              <span class="nav-action-label">Search</span>
-            </button>
+            <a class="nav-item nav-icon-btn" id="cartNavBtn" href="./cart.html" aria-label="Cart">
+              <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+              <span class="nav-action-label">Cart</span>
+            </a>
+            <a class="nav-item nav-icon-btn" id="wishlistNavBtn" href="./wishlist.html" aria-label="Wishlist">
+              <span class="wishlist-nav-heart" aria-hidden="true">♡</span>
+              <span class="nav-action-label">Wishlist</span>
+            </a>
 
             <button class="nav-item nav-icon-btn" id="profileNavBtn" type="button" aria-haspopup="dialog" aria-label="Open account">
               <i class="fa-solid fa-user" aria-hidden="true"></i>
               <span class="nav-label nav-action-label">Profile</span>
             </button>
 
-            <button class="nav-item nav-icon-btn" id="cartNavBtn" type="button" aria-label="Cart">
-              <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
-              <span class="nav-action-label">Cart</span>
+            <button class="nav-item nav-icon-btn" id="searchToggleBtn" type="button" aria-label="Search" aria-expanded="false" aria-controls="navSearchBar">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <span class="nav-action-label">Search</span>
             </button>
           </div>
         </div>
@@ -139,7 +143,7 @@
         </div>
 
         <div class="category-grid">
-          <a class="category-card" href="fish.html">
+          <a class="category-card" href="./category.html?category=fish">
             <div class="category-media">
               <img src="./assets/images/gold fish.webp" alt="Goldfish swimming in an aquarium" loading="lazy" />
             </div>
@@ -150,7 +154,7 @@
             </div>
           </a>
 
-          <a class="category-card" href="aquariumplants.html">
+          <a class="category-card" href="./category.html?category=aquarium-plants">
             <div class="category-media">
               <img src="./assets/images/amazon sward.jpg" alt="Green aquarium plant" loading="lazy" />
             </div>
@@ -161,7 +165,7 @@
             </div>
           </a>
 
-          <a class="category-card" href="food.html">
+          <a class="category-card" href="./category.html?category=fish-food">
             <div class="category-media">
               <img src="./assets/images/tetra bites.jpg" alt="Fish food container" loading="lazy" />
             </div>
@@ -172,7 +176,7 @@
             </div>
           </a>
 
-          <a class="category-card" href="accessories.html">
+          <a class="category-card" href="./category.html?category=accessories">
             <div class="category-media">
               <img src="./assets/images/filter.jpg" alt="Aquarium filter accessory" loading="lazy" />
             </div>
@@ -183,7 +187,7 @@
             </div>
           </a>
 
-          <a class="category-card" href="shrimp.html">
+          <a class="category-card" href="./category.html?category=shrimp">
             <div class="category-media">
               <img src="./assets/images/cardinia shrimp.jpg" alt="Freshwater shrimp in an aquarium" loading="lazy" />
             </div>
@@ -194,7 +198,7 @@
             </div>
           </a>
 
-          <a class="category-card" href="snail.html">
+          <a class="category-card" href="./category.html?category=snails">
             <div class="category-media">
               <img src="./assets/images/apple snail.jpg" alt="Apple snail in an aquarium" loading="lazy" />
             </div>
@@ -220,63 +224,7 @@
           <a class="btn btn-outline" href="#contact">Enquire Now</a>
         </div>
 
-        <div class="product-grid">
-          <article class="product-card">
-            <div class="product-media">
-              <img src="./assets/images/betta.jpg" alt="Betta fish" loading="lazy" />
-              <span class="product-badge">Fish</span>
-            </div>
-            <div class="product-body">
-              <h3 class="product-name">Betta Fish</h3>
-              <p class="product-meta">A vibrant favourite for freshwater aquariums.</p>
-              <div class="product-footer">
-                <span class="product-note">Availability on enquiry</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="product-card">
-            <div class="product-media">
-              <img src="./assets/images/amazon sward.jpg" alt="Amazon sword aquarium plant" loading="lazy" />
-              <span class="product-badge">Plant</span>
-            </div>
-            <div class="product-body">
-              <h3 class="product-name">Amazon Sword</h3>
-              <p class="product-meta">A classic green plant for natural aquascapes.</p>
-              <div class="product-footer">
-                <span class="product-note">Availability on enquiry</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="product-card">
-            <div class="product-media">
-              <img src="./assets/images/redshrimp.jpg" alt="Red freshwater shrimp" loading="lazy" />
-              <span class="product-badge">Shrimp</span>
-            </div>
-            <div class="product-body">
-              <h3 class="product-name">Red Shrimp</h3>
-              <p class="product-meta">Adds colour and life to planted tanks.</p>
-              <div class="product-footer">
-                <span class="product-note">Availability on enquiry</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="product-card">
-            <div class="product-media">
-              <img src="./assets/images/air motor.jpg" alt="Aquarium air pump" loading="lazy" />
-              <span class="product-badge">Accessory</span>
-            </div>
-            <div class="product-body">
-              <h3 class="product-name">Air Pump</h3>
-              <p class="product-meta">Essential support for a healthy aquarium setup.</p>
-              <div class="product-footer">
-                <span class="product-note">Availability on enquiry</span>
-              </div>
-            </div>
-          </article>
-        </div>
+        <div class="product-grid" id="featured-product-grid" aria-live="polite"></div>
       </div>
     </section>
 
@@ -373,35 +321,45 @@
           <p class="about-text">Have a question or looking for something specific? Reach out to us through any of the channels below.</p>
 
           <div class="contact-list">
-            <div class="contact-item">
+            <a class="contact-item" href="https://wa.me/918098290455" target="_blank" rel="noopener noreferrer">
               <div class="contact-icon">
-                <img src="./assets/images/WhatsApp.svg.webp" alt="WhatsApp" loading="lazy" />
+                <img src="./assets/images/WhatsApp.svg.webp" alt="" aria-hidden="true" loading="lazy" />
               </div>
               <div>
                 <h3 class="contact-label">WhatsApp</h3>
-                <p class="contact-value">Message us on WhatsApp</p>
+                <p class="contact-value">8098290455</p>
               </div>
-            </div>
+            </a>
 
-            <div class="contact-item">
+            <a class="contact-item" href="mailto:pravinravi.p03@gmail.com">
               <div class="contact-icon">
-                <img src="./assets/images/gmail.jpg" alt="Email" loading="lazy" />
+                <img src="./assets/images/gmail.jpg" alt="" aria-hidden="true" loading="lazy" />
               </div>
               <div>
                 <h3 class="contact-label">Email</h3>
-                <p class="contact-value">Send us an email enquiry</p>
+                <p class="contact-value">pravinravi.p03@gmail.com</p>
               </div>
-            </div>
+            </a>
 
-            <div class="contact-item">
+            <a class="contact-item" href="tel:8098290455">
               <div class="contact-icon">
-                <img src="./assets/images/phone.webp" alt="Phone" loading="lazy" />
+                <img src="./assets/images/phone.webp" alt="" aria-hidden="true" loading="lazy" />
               </div>
               <div>
                 <h3 class="contact-label">Phone</h3>
-                <p class="contact-value">Call us for availability</p>
+                <p class="contact-value">8098290455</p>
               </div>
-            </div>
+            </a>
+
+            <a class="contact-item" href="https://www.instagram.com/the_fish_luvr/" target="_blank" rel="noopener noreferrer">
+              <div class="contact-icon">
+                <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h3 class="contact-label">Instagram</h3>
+                <p class="contact-value">@the_fish_luvr</p>
+              </div>
+            </a>
           </div>
 
           <p class="contact-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Product availability and details can be confirmed directly with us.</p>
@@ -427,35 +385,30 @@
       <div class="footer-col">
         <h3 class="footer-heading">Quick Links</h3>
         <ul class="footer-links">
-          <li><a href="#home">Home</a></li>
-          <li><a href="#categories">Categories</a></li>
-          <li><a href="#featured">Featured</a></li>
-          <li><a href="#about">About</a></li>
-          <li><a href="#contact">Contact</a></li>
+          <li><a href="./index.html#home">Home</a></li>
+          <li><a href="./products.html">Products</a></li>
+          <li><a href="./about.html">About Us</a></li>
         </ul>
       </div>
 
       <div class="footer-col">
         <h3 class="footer-heading">Categories</h3>
         <ul class="footer-links">
-          <li><a href="fish.html">Fish</a></li>
-          <li><a href="aquariumplants.html">Aquarium Plants</a></li>
-          <li><a href="food.html">Fish Food</a></li>
-          <li><a href="accessories.html">Accessories</a></li>
-          <li><a href="shrimp.html">Shrimp</a></li>
-          <li><a href="snail.html">Snails</a></li>
+          <li><a href="./category.html?category=fish">Fish</a></li>
+          <li><a href="./category.html?category=aquarium-plants">Aquarium Plants</a></li>
+          <li><a href="./category.html?category=fish-food">Fish Food</a></li>
+          <li><a href="./category.html?category=accessories">Accessories</a></li>
+          <li><a href="./category.html?category=shrimp">Shrimp</a></li>
+          <li><a href="./category.html?category=snails">Snails</a></li>
         </ul>
       </div>
 
       <div class="footer-col">
         <h3 class="footer-heading">Visit</h3>
-        <p class="footer-contact-line"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> RPP Aquatics</p>
-        <p class="footer-contact-line"><i class="fa-solid fa-clock" aria-hidden="true"></i> Contact us for hours &amp; availability</p>
-        <div class="footer-socials" aria-label="Contact channels">
-          <span class="footer-social" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></span>
-          <span class="footer-social" aria-label="Email"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
-          <span class="footer-social" aria-label="Phone"><i class="fa-solid fa-phone" aria-hidden="true"></i></span>
-        </div>
+        <a class="footer-contact-line" href="tel:8098290455"><i class="fa-solid fa-phone" aria-hidden="true"></i> 8098290455</a>
+        <a class="footer-contact-line" href="https://wa.me/918098290455" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp: 8098290455</a>
+        <a class="footer-contact-line" href="mailto:pravinravi.p03@gmail.com"><i class="fa-solid fa-envelope" aria-hidden="true"></i> pravinravi.p03@gmail.com</a>
+        <a class="footer-contact-line" href="https://www.instagram.com/the_fish_luvr/" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-instagram" aria-hidden="true"></i> @the_fish_luvr</a>
       </div>
     </div>
     <div class="footer-bottom">
@@ -469,5 +422,6 @@
   <!-- SCRIPT -->
   <script src="./script.js"></script>
   <script type="module" src="./auth.js"></script>
+  <script type="module" src="./storefront.js"></script>
 </body>
 </html>
