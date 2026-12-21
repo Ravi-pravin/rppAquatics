@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { IMAGE_PLACEHOLDER_SRC, resolveImageUrl } from '../src/utils/imageUrl.js';
+import {
+  IMAGE_PLACEHOLDER_SRC,
+  SITE_IMAGE_PATHS,
+  resolveImageUrl,
+  resolveSiteImageUrl,
+} from '../src/utils/imageUrl.js';
 
 test('resolveImageUrl passes full https and http URLs through unchanged', () => {
   const httpsUrl = 'https://ik.imagekit.io/demo/products/betta.jpg?tr=w-400';
@@ -56,4 +61,17 @@ test('resolveImageUrl returns safe placeholder for empty, null, traversal, and u
       `Expected placeholder for bad input: ${String(input)}`
     );
   }
+});
+
+test('resolveSiteImageUrl returns null without base URL and resolves ImageKit site paths when set', () => {
+  assert.equal(SITE_IMAGE_PATHS.logo, '/site/logo.jpg');
+  assert.equal(SITE_IMAGE_PATHS.hero, '/site/hero.jpeg');
+  assert.equal(SITE_IMAGE_PATHS.inspiration, '/site/lily.webp');
+
+  assert.equal(resolveSiteImageUrl(SITE_IMAGE_PATHS.hero, ''), null);
+  assert.equal(
+    resolveSiteImageUrl(SITE_IMAGE_PATHS.hero, 'https://ik.imagekit.io/demo/'),
+    'https://ik.imagekit.io/demo/site/hero.jpeg'
+  );
+  assert.equal(resolveSiteImageUrl('../evil.jpg', 'https://ik.imagekit.io/demo'), null);
 });
