@@ -60,6 +60,7 @@ To switch product and category images to ImageKit:
 
 ## Documentation
 
+- [Deployment & 3-environment promotion guide](DEPLOYMENT.md)
 - [Backend setup and environment reference](server/docs/setup.md)
 - [Authentication API](server/docs/auth-api.md)
 - [Cart API](server/docs/cart-api.md)
