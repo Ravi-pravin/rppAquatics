@@ -16,6 +16,7 @@ import {
   createEnvironmentHeadersMiddleware,
   createRobotsTxtHandler,
 } from './middlewares/environmentHeaders.js';
+import { createProxySharedSecretMiddleware } from './middlewares/proxySharedSecret.js';
 import errorHandler from './middlewares/errorHandler.js';
 import notFoundHandler from './middlewares/notFoundHandler.js';
 
@@ -26,6 +27,7 @@ app.set('trust proxy', 1);
 app.use(helmet());
 app.use(createEnvironmentHeadersMiddleware(env.appEnv));
 app.get('/robots.txt', createRobotsTxtHandler(env.appEnv));
+app.use(createProxySharedSecretMiddleware(env.proxySharedSecret));
 app.use(
   cors({
     origin: env.corsAllowLocalhost ? [env.clientUrl, 'http://localhost:5173'] : env.clientUrl,

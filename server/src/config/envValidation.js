@@ -103,6 +103,12 @@ const envSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  PROXY_SHARED_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'PROXY_SHARED_SECRET must be at least 16 characters when set')
+    .optional()
+    .or(z.literal('')),
 });
 
 export const parseEnvConfig = (rawEnv) => {
@@ -201,6 +207,7 @@ export const parseEnvConfig = (rawEnv) => {
       corsAllowLocalhost,
       authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
       authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
+      proxySharedSecret: data.PROXY_SHARED_SECRET || undefined,
     },
   };
 };

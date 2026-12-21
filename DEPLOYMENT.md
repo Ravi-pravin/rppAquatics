@@ -89,6 +89,7 @@ Create two **Web Services** on Render connected to your GitHub repo (`Ravi-pravi
 | `RATE_LIMIT_MAX` | `100` | `100` |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` | `900000` |
 | `AUTH_RATE_LIMIT_MAX` | `20` | `20` |
+| `PROXY_SHARED_SECRET` | *(Unique 32+ char random secret — same value on Cloudflare Pages `develop`)* | *(Optional — leave unset or set matching secret on prod proxy)* |
 
 *Note*: Leave `COOKIE_DOMAIN` unset so cookies bind strictly to the Cloudflare Pages origin. The server refuses to boot in `production` if `JWT_SECRET` is weak/example, `CLIENT_URL` is localhost or HTTP, `CORS_ALLOW_LOCALHOST=true`, `COOKIE_SECURE=false`, or `MONGODB_URI` is localhost.
 
@@ -120,6 +121,13 @@ Set these in **Project → Settings → Environment variables** (encrypt secrets
 | `API_ORIGIN` | Runtime (Functions) | `https://rpp-aquatics-api-develop.onrender.com` | `https://rpp-aquatics-api-prod.onrender.com` |
 | `DEVELOP_BASIC_AUTH_USER` | Runtime (Secret) | *(chosen reviewer username)* | **Do NOT set** |
 | `DEVELOP_BASIC_AUTH_PASS` | Runtime (Secret) | *(strong random password)* | **Do NOT set** |
+| `PROXY_SHARED_SECRET` | Runtime (Secret) | *(Same 32+ char random secret as Render `develop`)* | *(Optional)* |
+
+### Closing the Direct-Render-URL Gap on `develop`
+- On `develop`, set the **same** random `PROXY_SHARED_SECRET` on both Render (`rpp-aquatics-api-develop`) and Cloudflare Pages (`rpp-aquatics-develop`).
+- Cloudflare's `/api/*` proxy strips any caller-supplied `X-Proxy-Secret` and injects the secret header only after Basic Auth passes.
+- Render rejects any direct API request missing the matching `X-Proxy-Secret` with `403 Forbidden` (leaving only `GET /api/v1/health` and `GET /robots.txt` accessible for Render health checks and crawlers).
+- Leave `PROXY_SHARED_SECRET` unset in local development so local requests work directly.
 
 ### Why `develop` and `production` Cannot Be Mixed Up Accidentally
 - If `APP_ENV` is missing or invalid on Cloudflare Pages, `client/functions/_middleware.js` **fails closed (`503`)** with `X-Robots-Tag: noindex, nofollow`.

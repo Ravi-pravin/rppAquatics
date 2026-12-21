@@ -10,6 +10,7 @@ const HOP_BY_HOP_AND_SENSITIVE_HEADERS = new Set([
   'trailers',
   'transfer-encoding',
   'upgrade',
+  'x-proxy-secret',
 ]);
 
 const normalizeApiOrigin = (rawOrigin) => {
@@ -64,6 +65,12 @@ export async function onRequest(context) {
   }
   forwardedHeaders.set('X-Forwarded-Host', incomingUrl.host);
   forwardedHeaders.set('X-Forwarded-Proto', incomingUrl.protocol.replace(':', ''));
+
+  const proxySharedSecret =
+    typeof env.PROXY_SHARED_SECRET === 'string' ? env.PROXY_SHARED_SECRET.trim() : '';
+  if (proxySharedSecret) {
+    forwardedHeaders.set('X-Proxy-Secret', proxySharedSecret);
+  }
 
   const method = request.method.toUpperCase();
   const hasBody = method !== 'GET' && method !== 'HEAD';

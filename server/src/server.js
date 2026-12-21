@@ -13,6 +13,7 @@ const safeErrorMessage = (error) =>
   redactSensitiveData(error?.message || String(error), [
     env.mongodbUri,
     env.jwtSecret,
+    env.proxySharedSecret,
   ]);
 
 const closeHttpServer = () =>
@@ -106,6 +107,7 @@ process.on('uncaughtException', (error) => {
     `Uncaught exception: ${redactSensitiveData(error?.stack || error?.message || String(error), [
       env.mongodbUri,
       env.jwtSecret,
+      env.proxySharedSecret,
     ])}`
   );
   void shutdown('uncaughtException', 1);

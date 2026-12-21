@@ -6,6 +6,7 @@ import {
   createEnvironmentHeadersMiddleware,
   createRobotsTxtHandler,
 } from '../src/middlewares/environmentHeaders.js';
+import { createProxySharedSecretMiddleware } from '../src/middlewares/proxySharedSecret.js';
 
 const STRONG_SECRET = 'k9P2mX7vQ4rT8nW1zB6cF3hJ5lS0dG9yA4uE2iO8pM1qR7tV';
 
@@ -151,5 +152,61 @@ describe('Backend noindex headers and robots.txt by APP_ENV', () => {
     assert.equal(result.healthRobotsHeader, null);
     assert.equal(result.robotsHeader, null);
     assert.equal(result.robotsBody.includes('Disallow: /\n'), false);
+  });
+});
+
+describe('PROXY_SHARED_SECRET middleware', () => {
+  const probeProxyGate = async (sharedSecret) => {
+    const app = express();
+    app.use(createProxySharedSecretMiddleware(sharedSecret));
+    app.get('/robots.txt', (_req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
+    app.get('/api/v1/health', (_req, res) => res.json({ success: true }));
+    app.get('/api/v1/products', (_req, res) => res.json({ success: true, data: { products: [] } }));
+
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const withoutHeader = await fetch(`${base}/api/v1/products`);
+      const wrongHeader = await fetch(`${base}/api/v1/products`, {
+        headers: { 'X-Proxy-Secret': 'wrong-secret-value-1234' },
+      });
+      const validHeader = await fetch(`${base}/api/v1/products`, {
+        headers: { 'X-Proxy-Secret': sharedSecret || '' },
+      });
+      const health = await fetch(`${base}/api/v1/health`);
+      const robots = await fetch(`${base}/robots.txt`);
+      return {
+        withoutHeader: withoutHeader.status,
+        wrongHeader: wrongHeader.status,
+        validHeader: validHeader.status,
+        health: health.status,
+        robots: robots.status,
+      };
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  };
+
+  it('rejects direct API calls when PROXY_SHARED_SECRET is configured, while allowing proxy, health, and robots.txt', async () => {
+    const secret = 'develop-proxy-shared-secret-value-9999';
+    const result = await probeProxyGate(secret);
+
+    assert.equal(result.withoutHeader, 403);
+    assert.equal(result.wrongHeader, 403);
+    assert.equal(result.validHeader, 200);
+    assert.equal(result.health, 200);
+    assert.equal(result.robots, 200);
+  });
+
+  it('is disabled when PROXY_SHARED_SECRET is unset (local mode) and rejects too-short values', async () => {
+    const result = await probeProxyGate(undefined);
+    assert.equal(result.withoutHeader, 200);
+
+    const shortSecret = parseEnvConfig({
+      ...baseLocalEnv,
+      PROXY_SHARED_SECRET: 'too-short',
+    });
+    assert.equal(shortSecret.success, false);
   });
 });
