@@ -69,7 +69,7 @@ export default function AdminDashboardPage() {
         <div>
           <p className="eyebrow">Store management</p>
           <h2>Overview</h2>
-          <p className="muted">Current totals from the product, category, and customer records.</p>
+          <p className="muted">Current totals from the product, category, and order records.</p>
         </div>
         <button className="button button-secondary" type="button" onClick={loadDashboard} disabled={isLoading}>
           Refresh
@@ -109,10 +109,6 @@ export default function AdminDashboardPage() {
           <Link className="admin-shortcut" to="/admin/categories">
             <strong>Manage categories</strong>
             <span>Organize product categories and review references.</span>
-          </Link>
-          <Link className="admin-shortcut" to="/admin/customers">
-            <strong>Manage customers</strong>
-            <span>Review customer account details and active status.</span>
           </Link>
         </div>
       </section>

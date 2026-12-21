@@ -4,7 +4,6 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppProvider } from './context/AppProvider.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { CartProvider } from './context/CartProvider.jsx';
-import { WishlistProvider } from './context/WishlistProvider.jsx';
 import App from './App.jsx';
 import './index.css';
 
@@ -14,9 +13,7 @@ createRoot(document.getElementById('root')).render(
       <AppProvider>
         <AuthProvider>
           <CartProvider>
-            <WishlistProvider>
-              <App />
-            </WishlistProvider>
+            <App />
           </CartProvider>
         </AuthProvider>
       </AppProvider>

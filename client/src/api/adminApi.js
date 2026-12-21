@@ -20,24 +20,6 @@ export const listCategories = async (params = {}) => {
   return response.data?.data ?? { categories: [], pagination: null };
 };
 
-export const listCustomers = async (params = {}) => {
-  const response = await apiClient.get('/admin/customers', { params: cleanParams(params) });
-  return response.data?.data ?? { customers: [], pagination: null };
-};
-
-export const getCustomer = async (customerId) => {
-  const response = await apiClient.get(`/admin/customers/${encodeURIComponent(customerId)}`);
-  return response.data?.data?.customer ?? null;
-};
-
-export const updateCustomerStatus = async (customerId, isActive) => {
-  const response = await apiClient.patch(
-    `/admin/customers/${encodeURIComponent(customerId)}/status`,
-    { isActive }
-  );
-  return response.data?.data?.customer ?? null;
-};
-
 export const listOrders = async (params = {}) => {
   const response = await apiClient.get('/admin/orders', { params: cleanParams(params) });
   return response.data?.data ?? { orders: [], pagination: null };

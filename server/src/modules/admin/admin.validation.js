@@ -39,8 +39,6 @@ const categorySortFields = new Set([
   '-name',
 ]);
 
-const customerSortFields = new Set(['createdAt', '-createdAt', 'name', '-name', 'email', '-email']);
-
 const sortSchema = (fields) =>
   z
     .string()
@@ -58,19 +56,6 @@ export const adminProductListQuerySchema = z.object({
 export const adminCategoryListQuerySchema = z.object({
   ...pageFields,
   sort: sortSchema(categorySortFields),
-});
-
-export const adminCustomerListQuerySchema = z.object({
-  ...pageFields,
-  sort: sortSchema(customerSortFields),
-});
-
-export const adminCustomerIdParamSchema = z.object({
-  id: objectIdSchema,
-});
-
-export const updateCustomerStatusSchema = z.object({
-  isActive: z.boolean(),
 });
 
 export const adminOrderListQuerySchema = z.object({

@@ -147,14 +147,8 @@ describe('Admin API', () => {
       api('/api/v1/admin/dashboard'),
       api('/api/v1/admin/products'),
       api('/api/v1/admin/categories'),
-      api('/api/v1/admin/customers'),
-      api(`/api/v1/admin/customers/${id}`),
       api('/api/v1/admin/orders'),
       api(`/api/v1/admin/orders/${id}`),
-      api(`/api/v1/admin/customers/${id}/status`, {
-        method: 'PATCH',
-        body: { isActive: false },
-      }),
       api(`/api/v1/admin/orders/${id}/fulfillment`, {
         method: 'PATCH',
         body: { fulfillmentStatus: 'shipped' },
@@ -174,13 +168,7 @@ describe('Admin API', () => {
       api('/api/v1/admin/dashboard', { user: customer }),
       api('/api/v1/admin/products', { user: customer }),
       api('/api/v1/admin/categories', { user: customer }),
-      api('/api/v1/admin/customers', { user: customer }),
       api('/api/v1/admin/orders', { user: customer }),
-      api(`/api/v1/admin/customers/${id}/status`, {
-        method: 'PATCH',
-        user: customer,
-        body: { isActive: false },
-      }),
       api(`/api/v1/admin/orders/${id}/fulfillment`, {
         method: 'PATCH',
         user: customer,
@@ -465,66 +453,17 @@ describe('Admin API', () => {
     assert.equal(response.body.data.categories[0].activeProductCount, 1);
   });
 
-  it('lists and updates customers using safe fields without allowing role changes', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'customers-admin@example.com', role: 'admin' });
-    const customer = await createUser({
-      name: 'Searchable Customer',
-      email: 'searchable@example.com',
-    });
-    const list = await api('/api/v1/admin/customers?search=Searchable&status=active', { user: admin });
-    const details = await api(`/api/v1/admin/customers/${customer._id}`, { user: admin });
-    const updated = await api(`/api/v1/admin/customers/${customer._id}/status`, {
-      method: 'PATCH',
-      user: admin,
-      body: { isActive: false, role: 'admin' },
-    });
-    const promoted = await User.findById(customer._id);
-
-    assert.equal(list.status, 200);
-    assert.equal(list.body.data.customers.length, 1);
-    assert.equal(details.status, 200);
-    assert.equal(details.body.data.customer.password, undefined);
-    assert.equal(details.body.data.customer.passwordHash, undefined);
-    assert.equal(details.body.data.customer.role, 'customer');
-    assert.equal(updated.status, 200);
-    assert.equal(updated.body.data.customer.isActive, false);
-    assert.equal(promoted.role, 'customer');
-    assert.equal(promoted.isActive, false);
-  });
-
-  it('rejects invalid customer IDs and status input, and hides non-customer accounts', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'validation-admin@example.com', role: 'admin' });
-    const otherAdmin = await createUser({
-      name: 'Other Admin',
-      email: 'other-admin@example.com',
-      role: 'admin',
-    });
-    const invalidId = await api('/api/v1/admin/customers/not-an-id', { user: admin });
-    const invalidStatus = await api(`/api/v1/admin/customers/${otherAdmin._id}/status`, {
-      method: 'PATCH',
-      user: admin,
-      body: { isActive: 'false' },
-    });
-    const hiddenAdmin = await api(`/api/v1/admin/customers/${otherAdmin._id}`, { user: admin });
-
-    assert.equal(invalidId.status, 400);
-    assert.equal(invalidStatus.status, 400);
-    assert.equal(hiddenAdmin.status, 404);
-  });
-
-  it('requires CSRF for customer status changes', async () => {
+  it('requires CSRF for admin mutation requests', async () => {
     const admin = await createUser({ name: 'Admin', email: 'csrf-admin@example.com', role: 'admin' });
-    const customer = await createUser({ name: 'Customer', email: 'csrf-customer@example.com' });
+    const id = new mongoose.Types.ObjectId().toString();
 
-    const response = await api(`/api/v1/admin/customers/${customer._id}/status`, {
+    const response = await api(`/api/v1/admin/orders/${id}/fulfillment`, {
       method: 'PATCH',
       user: admin,
       csrf: false,
-      body: { isActive: false },
+      body: { fulfillmentStatus: 'shipped' },
     });
-    const unchanged = await User.findById(customer._id);
 
     assert.equal(response.status, 403);
-    assert.equal(unchanged.isActive, true);
   });
 });

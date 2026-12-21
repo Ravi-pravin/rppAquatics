@@ -1,6 +1,6 @@
 # RPP Aquatics
 
-A MERN e-commerce portfolio application for aquarium plants and supplies. It includes a React storefront, Express API, MongoDB persistence, cookie-based authentication, catalog/cart/wishlist, inventory reservations, customer orders, Razorpay Test Mode payments, refunds, and admin workflows.
+A MERN e-commerce application for aquarium plants and supplies. It includes a React storefront, Express API, MongoDB persistence, cookie-based authentication, catalog/cart, inventory reservations, customer orders, Razorpay Test Mode payments, refunds, and admin workflows.
 
 ## Technology
 
@@ -57,7 +57,6 @@ The application has not been externally verified against Razorpay Test Mode cred
 - [Backend setup and environment reference](server/docs/setup.md)
 - [Authentication API](server/docs/auth-api.md)
 - [Cart API](server/docs/cart-api.md)
-- [Wishlist API](server/docs/wishlist-api.md)
 - [Orders and inventory API](server/docs/orders-api.md)
 - [Payments and refunds API](server/docs/payments-api.md)
 - [Admin API](server/docs/admin-api.md)
@@ -68,4 +67,3 @@ The application has not been externally verified against Razorpay Test Mode cred
 - The expiry worker is in-process; multi-instance deployments need a distributed scheduler/lease strategy before scaling horizontally.
 - Payment/refund provider behavior has automated mocked coverage but still requires manual Razorpay Test Mode verification.
 - Automated tests and a successful build do not constitute a production security review or deployment certification. This repository should be treated as a development/portfolio project until deployment-specific security, monitoring, recovery, and provider verification are completed.
-- The original root static storefront files are retained separately from the React client.

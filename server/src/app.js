@@ -13,7 +13,6 @@ import orderRoutes from './modules/orders/order.routes.js';
 import paymentRoutes from './modules/payments/payment.routes.js';
 import { receiveRazorpayWebhook } from './modules/payments/payment.controller.js';
 import productRoutes from './modules/products/product.routes.js';
-import wishlistRoutes from './modules/wishlist/wishlist.routes.js';
 import { csrfProtection } from './middlewares/csrfProtection.js';
 import errorHandler from './middlewares/errorHandler.js';
 import notFoundHandler from './middlewares/notFoundHandler.js';
@@ -83,7 +82,6 @@ app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/v1/products', productRoutes);
-app.use('/api/v1/wishlist', wishlistRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

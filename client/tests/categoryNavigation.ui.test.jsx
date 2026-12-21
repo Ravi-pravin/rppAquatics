@@ -35,10 +35,6 @@ vi.mock('../src/components/AddToCartButton.jsx', () => ({
   default: ({ product }) => <button type="button">Add {product.name} to cart</button>,
 }));
 
-vi.mock('../src/components/WishlistButton.jsx', () => ({
-  default: ({ productName }) => <button type="button">Save {productName}</button>,
-}));
-
 import HomePage from '../src/pages/HomePage.jsx';
 import ProductsPage from '../src/pages/ProductsPage.jsx';
 

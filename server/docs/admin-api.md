@@ -21,11 +21,7 @@ The admin listings return active and inactive records and support `page`,
 | --- | --- | --- |
 | `GET` | `/api/v1/admin/products` | Optional `category` and validated `sort`; supports product text search. |
 | `GET` | `/api/v1/admin/categories` | Validated `sort`; each category includes product and active-product reference counts. |
-| `GET` | `/api/v1/admin/customers` | Validated `sort`; searches safe name and email fields. |
-| `GET` | `/api/v1/admin/customers/:id` | Safe customer fields only. |
-| `PATCH` | `/api/v1/admin/customers/:id/status` | Body: `{ "isActive": boolean }`. Only customer accounts can be updated; roles cannot be changed here. |
 
-Customer responses omit password credentials and authentication material.
 Public registration continues to assign the customer role only.
 
 ## Existing product and category management

@@ -1,14 +1,12 @@
 import { NavLink } from 'react-router-dom';
 import { useApp } from '../hooks/useApp.js';
 import { useCart } from '../hooks/useCart.js';
-import { useWishlist } from '../hooks/useWishlist.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export default function Header() {
   const { appName, tagline, navLinks } = useApp();
   const { isAuthenticated, user } = useAuth();
   const { itemCount } = useCart();
-  const { itemCount: wishlistCount } = useWishlist();
 
   const visibleLinks = navLinks.filter((link) => {
     if (link.visibility === 'auth') return isAuthenticated;
@@ -45,8 +43,6 @@ export default function Header() {
                 ? firstName
                 : link.to === '/cart' && itemCount > 0
                   ? `${link.label} (${itemCount})`
-                  : link.to === '/wishlist' && wishlistCount > 0
-                    ? `${link.label} (${wishlistCount})`
                   : link.label}
             </NavLink>
           ))}

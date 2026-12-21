@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatPrice, getProductPrice, getStockLabel } from '../utils/catalog.js';
 import AddToCartButton from './AddToCartButton.jsx';
-import WishlistButton from './WishlistButton.jsx';
 
 export default function ProductCard({ product, categoryName }) {
   const image = product?.images?.[0];
@@ -38,7 +37,6 @@ export default function ProductCard({ product, categoryName }) {
           {stock.label}
         </p>
         <AddToCartButton product={product} />
-        <WishlistButton productId={product.id} productName={product.name} />
       </div>
     </article>
   );

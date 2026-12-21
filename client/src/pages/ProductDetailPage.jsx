@@ -5,7 +5,6 @@ import { listCategories } from '../api/categoryApi.js';
 import { getProductBySlug } from '../api/productApi.js';
 import PageIntro from '../components/PageIntro.jsx';
 import AddToCartButton from '../components/AddToCartButton.jsx';
-import WishlistButton from '../components/WishlistButton.jsx';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatPrice, getProductPrice, getStockLabel } from '../utils/catalog.js';
@@ -161,7 +160,6 @@ export default function ProductDetailPage() {
                 {stock.label}
               </p>
               <AddToCartButton product={product} />
-              <WishlistButton productId={product.id} productName={product.name} />
 
               <div className="product-detail-section">
                 <h2>Description</h2>

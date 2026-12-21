@@ -12,23 +12,6 @@ import * as productService from '../products/product.service.js';
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const buildStatusFilter = (status) => {
-  if (status === 'all') return {};
-  return { isActive: status === 'active' };
-};
-
-const toPagination = (page, limit, total) => {
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  return {
-    page,
-    limit,
-    total,
-    totalPages,
-    hasNextPage: page < totalPages,
-    hasPreviousPage: page > 1,
-  };
-};
-
 export const getDashboard = async () => {
   const [
     totalProducts,
@@ -73,52 +56,6 @@ export const getDashboard = async () => {
 export const listProducts = (query) => productService.listAdminProducts(query);
 
 export const listCategories = (query) => categoryService.listAdminCategories(query);
-
-export const listCustomers = async (query) => {
-  const filter = { role: 'customer', ...buildStatusFilter(query.status) };
-  if (query.search) {
-    const search = new RegExp(escapeRegex(query.search), 'i');
-    filter.$or = [{ name: search }, { email: search }];
-  }
-
-  const skip = (query.page - 1) * query.limit;
-  const [customers, total] = await Promise.all([
-    User.find(filter)
-      .select('name email role isActive createdAt updatedAt')
-      .sort(query.sort)
-      .skip(skip)
-      .limit(query.limit),
-    User.countDocuments(filter),
-  ]);
-
-  return {
-    customers: customers.map((customer) => customer.toSafeObject()),
-    pagination: toPagination(query.page, query.limit, total),
-  };
-};
-
-export const getCustomer = async (id) => {
-  const customer = await User.findOne({ _id: id, role: 'customer' }).select(
-    'name email role isActive createdAt updatedAt'
-  );
-  if (!customer) {
-    throw new ApiError(404, 'Customer not found');
-  }
-  return customer.toSafeObject();
-};
-
-export const updateCustomerStatus = async (id, { isActive }) => {
-  const customer = await User.findOneAndUpdate(
-    { _id: id, role: 'customer' },
-    { $set: { isActive } },
-    { returnDocument: 'after', runValidators: true }
-  ).select('name email role isActive createdAt updatedAt');
-
-  if (!customer) {
-    throw new ApiError(404, 'Customer not found');
-  }
-  return customer.toSafeObject();
-};
 
 const toAdminOrder = (order) => ({
   ...toOrderResponse(order),

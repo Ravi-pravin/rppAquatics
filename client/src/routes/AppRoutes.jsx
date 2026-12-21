@@ -7,11 +7,9 @@ import LoginPage from '../pages/LoginPage.jsx';
 import ProductDetailPage from '../pages/ProductDetailPage.jsx';
 import ProductsPage from '../pages/ProductsPage.jsx';
 import RegisterPage from '../pages/RegisterPage.jsx';
-import WishlistPage from '../pages/WishlistPage.jsx';
 import OrderDetailPage from '../pages/OrderDetailPage.jsx';
 import OrderHistoryPage from '../pages/OrderHistoryPage.jsx';
 import AdminCategoriesPage from '../admin/AdminCategoriesPage.jsx';
-import AdminCustomersPage from '../admin/AdminCustomersPage.jsx';
 import AdminDashboardPage from '../admin/AdminDashboardPage.jsx';
 import AdminOrderDetailPage from '../admin/AdminOrderDetailPage.jsx';
 import AdminOrdersPage from '../admin/AdminOrdersPage.jsx';
@@ -33,7 +31,6 @@ export default function AppRoutes() {
           <Route index element={<AdminDashboardPage />} />
           <Route path="products" element={<AdminProductsPage />} />
           <Route path="categories" element={<AdminCategoriesPage />} />
-          <Route path="customers" element={<AdminCustomersPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
           <Route path="orders/:id" element={<AdminOrderDetailPage />} />
         </Route>
@@ -45,7 +42,6 @@ export default function AppRoutes() {
         <Route path="/orders" element={<OrderHistoryPage />} />
         <Route path="/orders/:id/confirmation" element={<OrderDetailPage confirmation />} />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
-        <Route path="/wishlist" element={<WishlistPage />} />
       </Route>
     </Routes>
   );
