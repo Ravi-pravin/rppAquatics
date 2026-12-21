@@ -13,7 +13,7 @@ const categoriesToSeed = [
     slug: 'aquatic-plants',
     description: 'Live freshwater plants for aquascaping, oxygenation, and natural aquarium balance.',
     image: {
-      url: 'https://images.unsplash.com/photo-1520301255226-bf5f144451c1?auto=format&fit=crop&w=1200&q=80',
+      url: '/rppProducts/plants/amazon%20sward.jpg',
       altText: 'Green aquatic plants growing in a freshwater aquarium',
     },
     isActive: true,
@@ -23,8 +23,8 @@ const categoriesToSeed = [
     slug: 'fish-food-nutrition',
     description: 'Quality daily nutrition and specialty foods for tropical fish, shrimp, and community tanks.',
     image: {
-      url: 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Colorful tropical fish swimming in an aquarium',
+      url: '/rppProducts/fish-food/tetra%20bites.jpg',
+      altText: 'Tropical fish food container for daily nutrition',
     },
     isActive: true,
   },
@@ -33,8 +33,8 @@ const categoriesToSeed = [
     slug: 'aquascaping-tools',
     description: 'Precision tools and accessories for planting, trimming, and maintaining planted aquariums.',
     image: {
-      url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Aquarium aquascape with rocks and plants',
+      url: '',
+      altText: '',
     },
     isActive: true,
   },
@@ -43,8 +43,8 @@ const categoriesToSeed = [
     slug: 'tanks-equipment',
     description: 'Essential aquarium equipment for healthy water, filtration, and reliable tank setups.',
     image: {
-      url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Aquarium tank with clear water and aquatic life',
+      url: '',
+      altText: '',
     },
     isActive: true,
   },
@@ -60,12 +60,7 @@ const productsToSeed = [
     price: 249,
     discountPrice: 199,
     categorySlug: 'aquatic-plants',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1520301255226-bf5f144451c1?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Java fern style green aquatic plant in an aquarium',
-      },
-    ],
+    images: [],
     stockQuantity: 25,
     isActive: true,
     isFeatured: true,
@@ -79,12 +74,7 @@ const productsToSeed = [
     price: 349,
     discountPrice: null,
     categorySlug: 'aquatic-plants',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1535591273668-578e31182c4f?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Lush green aquarium plants in clear water',
-      },
-    ],
+    images: [],
     stockQuantity: 18,
     isActive: true,
     isFeatured: false,
@@ -100,8 +90,8 @@ const productsToSeed = [
     categorySlug: 'aquatic-plants',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1513039464749-94912b3841ce?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Freshwater aquarium with tall green plants',
+        url: '/rppProducts/plants/amazon%20sward.jpg',
+        altText: 'Amazon Sword green freshwater aquarium plant',
       },
     ],
     stockQuantity: 0,
@@ -117,12 +107,7 @@ const productsToSeed = [
     price: 199,
     discountPrice: null,
     categorySlug: 'fish-food-nutrition',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Tropical fish feeding in a community aquarium',
-      },
-    ],
+    images: [],
     stockQuantity: 40,
     isActive: true,
     isFeatured: true,
@@ -136,12 +121,7 @@ const productsToSeed = [
     price: 329,
     discountPrice: 279,
     categorySlug: 'fish-food-nutrition',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1544551763-77ef2d0cfc6c?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquatic life in a planted freshwater tank',
-      },
-    ],
+    images: [],
     stockQuantity: 12,
     isActive: true,
     isFeatured: false,
@@ -155,12 +135,7 @@ const productsToSeed = [
     price: 799,
     discountPrice: 699,
     categorySlug: 'aquascaping-tools',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquascaped aquarium with plants and hardscape',
-      },
-    ],
+    images: [],
     stockQuantity: 9,
     isActive: true,
     isFeatured: true,
@@ -174,12 +149,7 @@ const productsToSeed = [
     price: 549,
     discountPrice: null,
     categorySlug: 'aquascaping-tools',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1520301255226-bf5f144451c1?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquatic plants arranged in a freshwater aquarium',
-      },
-    ],
+    images: [],
     stockQuantity: 0,
     isActive: true,
     isFeatured: false,
@@ -195,8 +165,8 @@ const productsToSeed = [
     categorySlug: 'tanks-equipment',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquarium tank equipment and clear water setup',
+        url: '/rppProducts/accessories/filter.jpg',
+        altText: 'Aquarium filter accessory for gentle biological filtration',
       },
     ],
     stockQuantity: 15,
@@ -212,12 +182,7 @@ const productsToSeed = [
     price: 1499,
     discountPrice: null,
     categorySlug: 'tanks-equipment',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1520990269081-cf4d0c2d8f51?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Fish swimming in a warm tropical aquarium',
-      },
-    ],
+    images: [],
     stockQuantity: 7,
     isActive: true,
     isFeatured: true,
@@ -231,12 +196,7 @@ const productsToSeed = [
     price: 2299,
     discountPrice: 1999,
     categorySlug: 'tanks-equipment',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1513039464749-94912b3841ce?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Planted aquarium illuminated with bright lighting',
-      },
-    ],
+    images: [],
     stockQuantity: 4,
     isActive: true,
     isFeatured: false,

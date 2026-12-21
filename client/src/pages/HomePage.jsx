@@ -27,7 +27,7 @@ export default function HomePage() {
   const [heroFailed, setHeroFailed] = useState(false);
   const [inspirationFailed, setInspirationFailed] = useState(false);
 
-  useDocumentTitle(`${appName} | Aquarium Fish, Plants & Supplies`);
+  useDocumentTitle(appName);
 
   const greeting = user?.name?.trim().split(/\s+/)[0];
   const heroUrl = resolveSiteImageUrl(SITE_IMAGE_PATHS.hero);
