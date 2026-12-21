@@ -16,6 +16,7 @@ import AdminOrdersPage from '../admin/AdminOrdersPage.jsx';
 import AdminLayout from '../admin/AdminLayout.jsx';
 import AdminProductsPage from '../admin/AdminProductsPage.jsx';
 import AdminRoute from '../admin/AdminRoute.jsx';
+import CustomerRoute from './CustomerRoute.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
 
 export default function AppRoutes() {
@@ -37,6 +38,8 @@ export default function AppRoutes() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route path="/account" element={<AccountPage />} />
+      </Route>
+      <Route element={<CustomerRoute />}>
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/orders" element={<OrderHistoryPage />} />

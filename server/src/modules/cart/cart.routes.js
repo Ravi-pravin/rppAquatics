@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate.js';
+import { authorizeRoles } from '../../middlewares/authorizeRoles.js';
 import { validate, validateParams } from '../../middlewares/validate.js';
 import {
   addCartItem,
@@ -16,7 +17,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, authorizeRoles('customer'));
 
 router.get('/', getCart);
 router.post('/items', validate(addCartItemSchema), addCartItem);

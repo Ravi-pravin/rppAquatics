@@ -17,16 +17,18 @@ export function CartProvider({ children }) {
   const pendingRefreshForUser = useRef(null);
   const previousAuthState = useRef(null);
   const userId = user?.id ?? null;
-  const authStateKey = `${isAuthLoading}:${isAuthenticated}:${userId ?? ''}`;
+  const isCustomer = isAuthenticated && user?.role === 'customer';
+  const authStateKey = `${isAuthLoading}:${isCustomer}:${userId ?? ''}`;
   const isMutating = Boolean(
-    userId &&
+    isCustomer &&
+      userId &&
       mutatingOperation?.userId === userId &&
       mutatingOperation.authStateKey === authStateKey
   );
 
   const refreshCart = useCallback(() => {
-    if (!isAuthenticated || !userId) {
-      return Promise.reject(new Error('Authentication is required to load the cart.'));
+    if (!isCustomer || !userId) {
+      return Promise.reject(new Error('Customer authentication is required to load the cart.'));
     }
 
     const activeMutation = inFlightMutation.current;
@@ -74,7 +76,7 @@ export function CartProvider({ children }) {
 
     inFlightRead.current = { userId, version, promise };
     return promise;
-  }, [isAuthenticated, userId]);
+  }, [isCustomer, userId]);
 
   useEffect(() => {
     if (previousAuthState.current === authStateKey) {
@@ -83,7 +85,7 @@ export function CartProvider({ children }) {
 
     previousAuthState.current = authStateKey;
     const activeRead = inFlightRead.current;
-    if (!isAuthenticated || !userId) {
+    if (!isCustomer || !userId) {
       requestVersion.current += 1;
       inFlightRead.current = null;
       pendingRefreshForUser.current = null;
@@ -92,13 +94,13 @@ export function CartProvider({ children }) {
       inFlightRead.current = null;
     }
 
-    if (!isAuthLoading && isAuthenticated && userId) {
+    if (!isAuthLoading && isCustomer && userId) {
       refreshCart().catch(() => {});
     }
-  }, [authStateKey, isAuthLoading, isAuthenticated, refreshCart, userId]);
+  }, [authStateKey, isAuthLoading, isCustomer, refreshCart, userId]);
 
   useEffect(() => {
-    if (isAuthLoading || !isAuthenticated || !userId) {
+    if (isAuthLoading || !isCustomer || !userId) {
       return undefined;
     }
 
@@ -110,12 +112,12 @@ export function CartProvider({ children }) {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [isAuthLoading, isAuthenticated, refreshCart, userId]);
+  }, [isAuthLoading, isCustomer, refreshCart, userId]);
 
   const runMutation = useCallback(
     (request) => {
-      if (!isAuthenticated || !userId) {
-        return Promise.reject(new Error('Authentication is required to update the cart.'));
+      if (!isCustomer || !userId) {
+        return Promise.reject(new Error('Customer authentication is required to update the cart.'));
       }
 
       if (
@@ -165,7 +167,7 @@ export function CartProvider({ children }) {
       inFlightMutation.current = { userId, version, promise };
       return promise;
     },
-    [authStateKey, isAuthenticated, refreshCart, userId]
+    [authStateKey, isCustomer, refreshCart, userId]
   );
 
   const addItem = useCallback(
@@ -182,11 +184,11 @@ export function CartProvider({ children }) {
   );
   const clear = useCallback(() => runMutation(() => cartApi.clearCart()), [runMutation]);
 
-  const hasLoadedCurrentUser = isAuthenticated && loadedForUserId === userId;
+  const hasLoadedCurrentUser = isCustomer && loadedForUserId === userId;
   const visibleCart = hasLoadedCurrentUser ? cart : null;
   const visibleError = hasLoadedCurrentUser ? error : '';
   const visibleLoading =
-    isAuthLoading || (isAuthenticated && (isLoading || !hasLoadedCurrentUser));
+    isAuthLoading || (isCustomer && (isLoading || !hasLoadedCurrentUser));
 
   const value = useMemo(
     () => ({

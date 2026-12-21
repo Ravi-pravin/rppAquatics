@@ -1,6 +1,6 @@
 # Orders API
 
-All order endpoints require an authenticated user. Mutating requests use the
+All order endpoints require an authenticated `customer` user (`admin` users receive `403`, guests receive `401`). Mutating requests use the
 application-wide CSRF protection. Orders are always scoped to the authenticated
 user; user IDs are never accepted from the client.
 

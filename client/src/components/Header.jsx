@@ -2,19 +2,14 @@ import { NavLink } from 'react-router-dom';
 import { useApp } from '../hooks/useApp.js';
 import { useCart } from '../hooks/useCart.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { filterNavLinks } from '../utils/constants.js';
 
 export default function Header() {
   const { appName, tagline, navLinks } = useApp();
   const { isAuthenticated, user } = useAuth();
   const { itemCount } = useCart();
 
-  const visibleLinks = navLinks.filter((link) => {
-    if (link.visibility === 'auth') return isAuthenticated;
-    if (link.visibility === 'guest') return !isAuthenticated;
-    if (link.visibility === 'admin') return user?.role === 'admin';
-    if (link.visibility === 'customer') return isAuthenticated && user?.role === 'customer';
-    return true;
-  });
+  const visibleLinks = filterNavLinks(navLinks, { isAuthenticated, user });
 
   const firstName = user?.name?.trim().split(/\s+/)[0];
 

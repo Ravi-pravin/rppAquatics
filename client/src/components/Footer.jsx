@@ -1,16 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useApp } from '../hooks/useApp.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { filterNavLinks } from '../utils/constants.js';
 
 export default function Footer() {
   const { appName, tagline, navLinks } = useApp();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
-  const visibleLinks = navLinks.filter((link) => {
-    if (link.visibility === 'auth') return isAuthenticated;
-    if (link.visibility === 'guest') return !isAuthenticated;
-    return true;
-  });
+  const visibleLinks = filterNavLinks(navLinks, { isAuthenticated, user });
 
   return (
     <footer className="site-footer">
