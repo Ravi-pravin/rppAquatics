@@ -65,7 +65,9 @@ describe('AdminStockPurchasesPage', () => {
     );
 
     const productSelect = await screen.findByLabelText('Product (active only)');
-    expect(productSelect.textContent).toContain('Java Fern');
+    await waitFor(() => {
+      expect(productSelect.textContent).toContain('Java Fern');
+    });
     expect(productSelect.textContent).not.toContain('Archived Plant');
 
     fireEvent.change(productSelect, { target: { value: 'prod-1' } });

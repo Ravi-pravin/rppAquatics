@@ -389,3 +389,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+.admin-image-preview {
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  object-fit: cover;
+  background: var(--color-surface-soft);
+}

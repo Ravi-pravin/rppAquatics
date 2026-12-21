@@ -3,6 +3,7 @@ import { createCategory, deleteCategory, updateCategory } from '../api/categoryA
 import * as adminApi from '../api/adminApi.js';
 import FormMessage from '../components/FormMessage.jsx';
 import Pagination from '../components/Pagination.jsx';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 import {
   getAdminErrorMessage,
   getAdminFieldErrors,
@@ -221,14 +222,33 @@ export default function AdminCategoriesPage() {
                 {fieldErrors.name ? <small className="form-field-error">{fieldErrors.name}</small> : null}
               </div>
               <div className="form-field">
-                <label htmlFor="admin-category-image">Image URL</label>
-                <input id="admin-category-image" name="imageUrl" type="url" maxLength={2048} value={form.imageUrl} onChange={setField} />
+                <label htmlFor="admin-category-image">Image URL or path</label>
+                <input
+                  id="admin-category-image"
+                  name="imageUrl"
+                  type="text"
+                  maxLength={2048}
+                  placeholder="/products/name.jpg"
+                  value={form.imageUrl}
+                  onChange={setField}
+                />
+                <small className="muted">Full ImageKit link or path like /products/name.jpg</small>
                 {fieldErrors.image ? <small className="form-field-error">{fieldErrors.image}</small> : null}
               </div>
               <div className="form-field">
                 <label htmlFor="admin-category-image-alt">Image alt text</label>
                 <input id="admin-category-image-alt" name="imageAltText" maxLength={120} value={form.imageAltText} onChange={setField} />
               </div>
+              {form.imageUrl.trim() ? (
+                <div className="form-field">
+                  <span>Preview</span>
+                  <img
+                    className="admin-image-preview"
+                    src={resolveImageUrl(form.imageUrl)}
+                    alt={form.imageAltText || form.name || 'Category preview'}
+                  />
+                </div>
+              ) : null}
             </div>
             <div className="form-field">
               <label htmlFor="admin-category-description">Description</label>

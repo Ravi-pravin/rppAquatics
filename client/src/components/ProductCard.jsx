@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatPrice, getProductPrice, getStockLabel } from '../utils/catalog.js';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 import AddToCartButton from './AddToCartButton.jsx';
 
 export default function ProductCard({ product, categoryName }) {
@@ -11,7 +12,7 @@ export default function ProductCard({ product, categoryName }) {
     <article className="product-card">
       <Link className="product-card-media" to={`/products/${product.slug}`} aria-label={`View ${product.name}`}>
         {image?.url ? (
-          <img src={image.url} alt={image.altText || product.name} loading="lazy" />
+          <img src={resolveImageUrl(image.url)} alt={image.altText || product.name} loading="lazy" />
         ) : (
           <div className="product-image-placeholder" aria-hidden="true">
             <span>RPP</span>

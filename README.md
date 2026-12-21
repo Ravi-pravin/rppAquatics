@@ -48,6 +48,16 @@ Backend API tests use isolated in-memory MongoDB replica sets. They do not requi
 - Placing an order deducts stock and clears the cart atomically in one MongoDB transaction; orders start in `pending` status without an online payment step.
 - Cancelling an order before delivery restores stock atomically in the same transaction.
 
+## Switching images to ImageKit
+
+All storefront and admin image rendering goes through one helper (`client/src/utils/imageUrl.js`) backed by `VITE_IMAGE_BASE_URL`. Full `https://` URLs continue to work as-is, while relative paths like `/products/betta.jpg` automatically resolve against `VITE_IMAGE_BASE_URL`.
+
+To switch product and category images to ImageKit:
+
+1. **Upload images**: Upload your images (e.g., from `assets/images/`) to your free ImageKit Media Library (such as `/products/betta.jpg`).
+2. **Set `VITE_IMAGE_BASE_URL`**: Set `VITE_IMAGE_BASE_URL=https://ik.imagekit.io/<your_imagekit_id>` in `client/.env.local` (and in your `develop` / `production` hosting environment variables) and rebuild/redeploy the client.
+3. **Update image paths in the admin panel**: In **Admin → Products** and **Admin → Categories**, enter either the full ImageKit URL or the relative path (e.g., `/products/betta.jpg`) for each item.
+
 ## Documentation
 
 - [Backend setup and environment reference](server/docs/setup.md)

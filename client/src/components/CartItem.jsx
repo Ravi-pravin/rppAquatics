@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatPrice } from '../utils/catalog.js';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 
 export default function CartItem({ item, isMutating, onUpdate, onRemove }) {
   const [quantity, setQuantity] = useState(String(item.quantity));
@@ -19,7 +20,7 @@ export default function CartItem({ item, isMutating, onUpdate, onRemove }) {
     <article className="cart-item">
       <div className="cart-item-image">
         {image?.url ? (
-          <img src={image.url} alt={image.altText || item.product.name} />
+          <img src={resolveImageUrl(image.url)} alt={image.altText || item.product.name} />
         ) : (
           <span aria-hidden="true">RPP</span>
         )}

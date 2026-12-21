@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatDate } from '../utils/formatDate.js';
 import { formatMinorCurrency, formatOrderStatus } from '../utils/orderUtils.js';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 import './orders.css';
 
 export default function OrderDetailPage({ confirmation = false }) {
@@ -88,7 +89,7 @@ export default function OrderDetailPage({ confirmation = false }) {
             {order.items.map((item) => (
               <li className="order-item" key={item.productId}>
                 {item.image?.url ? (
-                  <img src={item.image.url} alt={item.image.altText || item.productName} />
+                  <img src={resolveImageUrl(item.image.url)} alt={item.image.altText || item.productName} />
                 ) : <div className="order-item-placeholder" aria-hidden="true" />}
                 <div>
                   <strong>{item.productName}</strong>

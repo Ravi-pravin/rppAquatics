@@ -5,6 +5,7 @@ import { getApiErrorMessage } from '../api/errors.js';
 import { useApp } from '../hooks/useApp.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 
 export default function HomePage() {
   const { appName, tagline } = useApp();
@@ -113,7 +114,7 @@ export default function HomePage() {
                 aria-label={`Browse ${category.name}`}
               >
                 {category.image?.url ? (
-                  <img src={category.image.url} alt={category.image.altText || category.name} loading="lazy" />
+                  <img src={resolveImageUrl(category.image.url)} alt={category.image.altText || category.name} loading="lazy" />
                 ) : (
                   <div className="category-image-placeholder" aria-hidden="true">RPP</div>
                 )}
