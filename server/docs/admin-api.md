@@ -8,7 +8,7 @@ Successful responses use the standard API envelope.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/v1/admin/dashboard` | Product, category, and order status counts. |
+| `GET` | `/api/v1/admin/dashboard` | Database-aggregated inventory summary (active products only for stock units, out-of-stock, low-stock 1–5, plus low/out-of-stock product list), stock purchase totals & 5 most recent purchases, and order status counts (including legacy status mapping). |
 
 ## Admin listings
 

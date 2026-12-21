@@ -176,6 +176,44 @@ export const ACTIVE_ORDERS_FILTER = Object.freeze({
   ],
 });
 
+/**
+ * MongoDB aggregation expression matching resolveOrderStatus() 1-to-1 so
+ * dashboard order counts match the orders list filter for both new and legacy
+ * documents, and always sum cleanly to totalOrders.
+ */
+export const ORDER_EFFECTIVE_STATUS_EXPR = Object.freeze({
+  $switch: {
+    branches: [
+      {
+        case: { $in: ['$status', ORDER_STATUSES] },
+        then: '$status',
+      },
+      {
+        case: {
+          $or: [
+            { $eq: ['$fulfillmentStatus', 'cancelled'] },
+            { $in: ['$paymentStatus', ['expired', 'refunded']] },
+          ],
+        },
+        then: 'cancelled',
+      },
+      { case: { $eq: ['$fulfillmentStatus', 'delivered'] }, then: 'delivered' },
+      { case: { $eq: ['$fulfillmentStatus', 'shipped'] }, then: 'shipped' },
+      { case: { $eq: ['$fulfillmentStatus', 'processing'] }, then: 'processing' },
+      {
+        case: {
+          $and: [
+            { $eq: ['$fulfillmentStatus', 'awaiting_payment'] },
+            { $in: ['$paymentStatus', ['paid', 'partially_refunded']] },
+          ],
+        },
+        then: 'confirmed',
+      },
+    ],
+    default: 'pending',
+  },
+});
+
 const imageSnapshotSchema = new mongoose.Schema(
   {
     url: { type: String, trim: true, maxlength: 2048 },

@@ -1,9 +1,11 @@
 import mongoose from 'mongoose';
 import ApiError from '../../utils/ApiError.js';
-import Category from '../categories/category.model.js';
 import Product from '../products/product.model.js';
+import StockPurchase from '../stockPurchases/stockPurchase.model.js';
 import User from '../users/user.model.js';
 import Order, {
+  ORDER_EFFECTIVE_STATUS_EXPR,
+  ORDER_STATUSES,
   buildOrderStatusFilter,
   resolveOrderHistory,
   resolveOrderStatus,
@@ -11,6 +13,10 @@ import Order, {
 import { toOrderResponse } from '../orders/order.service.js';
 import * as categoryService from '../categories/category.service.js';
 import * as productService from '../products/product.service.js';
+
+const LOW_STOCK_THRESHOLD = 5;
+const ATTENTION_PRODUCTS_LIMIT = 10;
+const RECENT_PURCHASES_LIMIT = 5;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -24,45 +30,153 @@ const ALLOWED_ORDER_TRANSITIONS = Object.freeze({
 });
 
 export const getDashboard = async () => {
-  const [
-    totalProducts,
-    activeProducts,
-    totalCategories,
-    activeCategories,
-    totalOrders,
-    pendingOrders,
-    confirmedOrders,
-    processingOrders,
-    shippedOrders,
-    deliveredOrders,
-    cancelledOrders,
-  ] = await Promise.all([
-    Product.countDocuments({}),
-    Product.countDocuments({ isActive: true }),
-    Category.countDocuments({}),
-    Category.countDocuments({ isActive: true }),
-    Order.countDocuments({}),
-    Order.countDocuments(buildOrderStatusFilter('pending')),
-    Order.countDocuments(buildOrderStatusFilter('confirmed')),
-    Order.countDocuments(buildOrderStatusFilter('processing')),
-    Order.countDocuments(buildOrderStatusFilter('shipped')),
-    Order.countDocuments(buildOrderStatusFilter('delivered')),
-    Order.countDocuments(buildOrderStatusFilter('cancelled')),
+  const [inventoryAgg, purchaseAgg, recentPurchases, orderStatusAgg] = await Promise.all([
+    Product.aggregate([
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalProducts: { $sum: 1 },
+                activeProducts: { $sum: { $cond: ['$isActive', 1, 0] } },
+                totalStockUnits: {
+                  $sum: { $cond: ['$isActive', '$stockQuantity', 0] },
+                },
+                outOfStockCount: {
+                  $sum: {
+                    $cond: [
+                      { $and: ['$isActive', { $eq: ['$stockQuantity', 0] }] },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+                lowStockCount: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          '$isActive',
+                          { $gte: ['$stockQuantity', 1] },
+                          { $lte: ['$stockQuantity', LOW_STOCK_THRESHOLD] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          attentionProducts: [
+            {
+              $match: {
+                isActive: true,
+                stockQuantity: { $lte: LOW_STOCK_THRESHOLD },
+              },
+            },
+            { $sort: { stockQuantity: 1, name: 1, _id: 1 } },
+            { $limit: ATTENTION_PRODUCTS_LIMIT },
+            {
+              $project: {
+                name: 1,
+                sku: 1,
+                stockQuantity: 1,
+              },
+            },
+          ],
+        },
+      },
+    ]),
+    StockPurchase.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalPurchases: { $sum: 1 },
+          totalUnitsPurchased: { $sum: '$quantity' },
+          totalSpendMinor: { $sum: '$totalCostMinor' },
+        },
+      },
+    ]),
+    StockPurchase.find({})
+      .populate('recordedBy', 'name')
+      .sort({ purchaseDate: -1, createdAt: -1, _id: -1 })
+      .limit(RECENT_PURCHASES_LIMIT)
+      .lean(),
+    Order.aggregate([
+      {
+        $project: {
+          effectiveStatus: ORDER_EFFECTIVE_STATUS_EXPR,
+        },
+      },
+      {
+        $group: {
+          _id: '$effectiveStatus',
+          count: { $sum: 1 },
+        },
+      },
+    ]),
   ]);
 
+  const inventorySummary = inventoryAgg[0]?.summary?.[0] || {};
+  const attentionProducts = (inventoryAgg[0]?.attentionProducts || []).map((product) => ({
+    id: product._id.toString(),
+    name: product.name,
+    sku: product.sku,
+    stockQuantity: product.stockQuantity,
+  }));
+
+  const purchaseSummary = purchaseAgg[0] || {};
+
+  const orderCounts = ORDER_STATUSES.reduce((acc, status) => {
+    acc[status] = 0;
+    return acc;
+  }, {});
+  for (const row of orderStatusAgg) {
+    if (Object.prototype.hasOwnProperty.call(orderCounts, row._id)) {
+      orderCounts[row._id] = row.count;
+    }
+  }
+  const totalOrders = ORDER_STATUSES.reduce((sum, status) => sum + orderCounts[status], 0);
+
   return {
-    metrics: {
-      totalProducts,
-      activeProducts,
-      totalCategories,
-      activeCategories,
+    inventory: {
+      totalProducts: inventorySummary.totalProducts || 0,
+      activeProducts: inventorySummary.activeProducts || 0,
+      totalStockUnits: inventorySummary.totalStockUnits || 0,
+      outOfStockCount: inventorySummary.outOfStockCount || 0,
+      lowStockCount: inventorySummary.lowStockCount || 0,
+      lowStockThreshold: LOW_STOCK_THRESHOLD,
+      attentionProducts,
+    },
+    stockPurchases: {
+      totalPurchases: purchaseSummary.totalPurchases || 0,
+      totalUnitsPurchased: purchaseSummary.totalUnitsPurchased || 0,
+      totalSpendMinor: purchaseSummary.totalSpendMinor || 0,
+      recentPurchases: recentPurchases.map((purchase) => ({
+        id: purchase._id.toString(),
+        productId: purchase.product.toString(),
+        productName: purchase.productName,
+        sku: purchase.sku,
+        supplierName: purchase.supplierName,
+        quantity: purchase.quantity,
+        currency: purchase.currency,
+        unitCostMinor: purchase.unitCostMinor,
+        totalCostMinor: purchase.totalCostMinor,
+        purchaseDate: purchase.purchaseDate,
+        recordedBy: purchase.recordedBy?._id
+          ? {
+              id: purchase.recordedBy._id.toString(),
+              name: purchase.recordedBy.name,
+            }
+          : null,
+      })),
+    },
+    orders: {
       totalOrders,
-      pendingOrders,
-      confirmedOrders,
-      processingOrders,
-      shippedOrders,
-      deliveredOrders,
-      cancelledOrders,
+      ...orderCounts,
     },
   };
 };

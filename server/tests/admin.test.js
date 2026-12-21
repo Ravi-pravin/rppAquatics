@@ -29,6 +29,7 @@ let User;
 let Product;
 let Category;
 let Order;
+let StockPurchase;
 let env;
 let memoryReplicaSet;
 let server;
@@ -141,12 +142,14 @@ before(async () => {
   ({ default: Product } = await import('../src/modules/products/product.model.js'));
   ({ default: Category } = await import('../src/modules/categories/category.model.js'));
   ({ default: Order } = await import('../src/modules/orders/order.model.js'));
+  ({ default: StockPurchase } = await import('../src/modules/stockPurchases/stockPurchase.model.js'));
   ({ default: env } = await import('../src/config/env.js'));
   await Promise.all([
     User.syncIndexes(),
     Product.syncIndexes(),
     Category.syncIndexes(),
     Order.syncIndexes(),
+    StockPurchase.syncIndexes(),
   ]);
 
   server = app.listen(0, '127.0.0.1');
@@ -163,6 +166,7 @@ beforeEach(async () => {
     Product.deleteMany({}),
     Category.deleteMany({}),
     Order.deleteMany({}),
+    StockPurchase.deleteMany({}),
   ]);
 });
 
@@ -214,32 +218,191 @@ describe('Admin API', () => {
     }
   });
 
-  it('returns dashboard metrics from current database records', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'dashboard-admin@example.com', role: 'admin' });
-    const customer = await createUser({ name: 'Customer', email: 'dashboard-customer@example.com' });
-    await createProduct();
-    await createProduct({ isActive: false });
-    await createCategory();
-    await createCategory({ isActive: false });
-    await createOrder({ customer, status: 'pending' });
-    await createOrder({ customer, status: 'processing' });
+  it('returns all-zero dashboard summary safely on an empty database', async () => {
+    const admin = await createUser({
+      name: 'Empty Dashboard Admin',
+      email: 'empty-dashboard-admin@example.com',
+      role: 'admin',
+    });
 
     const response = await api('/api/v1/admin/dashboard', { user: admin });
 
     assert.equal(response.status, 200);
-    assert.deepEqual(response.body.data.metrics, {
-      totalProducts: 2,
-      activeProducts: 1,
-      totalCategories: 2,
-      activeCategories: 1,
-      totalOrders: 2,
-      pendingOrders: 1,
-      confirmedOrders: 0,
-      processingOrders: 1,
-      shippedOrders: 0,
-      deliveredOrders: 0,
-      cancelledOrders: 0,
+    assert.deepEqual(response.body.data, {
+      inventory: {
+        totalProducts: 0,
+        activeProducts: 0,
+        totalStockUnits: 0,
+        outOfStockCount: 0,
+        lowStockCount: 0,
+        lowStockThreshold: 5,
+        attentionProducts: [],
+      },
+      stockPurchases: {
+        totalPurchases: 0,
+        totalUnitsPurchased: 0,
+        totalSpendMinor: 0,
+        recentPurchases: [],
+      },
+      orders: {
+        totalOrders: 0,
+        pending: 0,
+        confirmed: 0,
+        processing: 0,
+        shipped: 0,
+        delivered: 0,
+        cancelled: 0,
+      },
     });
+    assert.equal(response.body.data.metrics, undefined);
+  });
+
+  it('aggregates active-only inventory, stock purchases, and new + legacy order counts accurately', async () => {
+    const admin = await createUser({ name: 'Admin', email: 'dashboard-admin@example.com', role: 'admin' });
+    const customer = await createUser({ name: 'Customer', email: 'dashboard-customer@example.com' });
+
+    const outOfStockActive = await createProduct({ name: 'Zero Plant', sku: 'SKU-ZERO', stockQuantity: 0, isActive: true });
+    const lowStockA = await createProduct({ name: 'Low Plant A', sku: 'SKU-LOW-A', stockQuantity: 1, isActive: true });
+    const lowStockB = await createProduct({ name: 'Low Plant B', sku: 'SKU-LOW-B', stockQuantity: 5, isActive: true });
+    const healthyActive = await createProduct({ name: 'Healthy Plant', sku: 'SKU-HEALTHY', stockQuantity: 20, isActive: true });
+    // Inactive products must be included in totalProducts ONLY, excluded from stock/low/out counts and attention list
+    await createProduct({ name: 'Inactive Zero', sku: 'SKU-INACT-0', stockQuantity: 0, isActive: false });
+    await createProduct({ name: 'Inactive Low', sku: 'SKU-INACT-3', stockQuantity: 3, isActive: false });
+
+    // Create 6 stock purchases to verify exact aggregation and limit-5 recent list
+    const purchaseInputs = [
+      { product: healthyActive, supplierName: 'Supplier 1', quantity: 2, unitCostMinor: 10000, purchaseDate: new Date('2026-01-01T00:00:00Z') },
+      { product: healthyActive, supplierName: 'Supplier 2', quantity: 3, unitCostMinor: 15000, purchaseDate: new Date('2026-01-02T00:00:00Z') },
+      { product: lowStockA, supplierName: 'Supplier 3', quantity: 4, unitCostMinor: 20000, purchaseDate: new Date('2026-01-03T00:00:00Z') },
+      { product: lowStockB, supplierName: 'Supplier 4', quantity: 5, unitCostMinor: 25000, purchaseDate: new Date('2026-01-04T00:00:00Z') },
+      { product: outOfStockActive, supplierName: 'Supplier 5', quantity: 6, unitCostMinor: 30000, purchaseDate: new Date('2026-01-05T00:00:00Z') },
+      { product: healthyActive, supplierName: 'Supplier 6', quantity: 7, unitCostMinor: 35000, purchaseDate: new Date('2026-01-06T00:00:00Z') },
+    ];
+    await StockPurchase.insertMany(
+      purchaseInputs.map((item) => ({
+        product: item.product._id,
+        productName: item.product.name,
+        sku: item.product.sku,
+        supplierName: item.supplierName,
+        quantity: item.quantity,
+        currency: 'INR',
+        unitCostMinor: item.unitCostMinor,
+        totalCostMinor: item.unitCostMinor * item.quantity,
+        purchaseDate: item.purchaseDate,
+        notes: '',
+        recordedBy: admin._id,
+      }))
+    );
+
+    // New-schema orders across statuses
+    await createOrder({ customer, status: 'pending' });
+    await createOrder({ customer, status: 'processing' });
+    await createOrder({ customer, status: 'shipped' });
+    await createOrder({ customer, status: 'delivered' });
+
+    // Legacy-schema orders (no `status` field)
+    const now = new Date();
+    const baseLegacy = {
+      user: customer._id,
+      items: [{
+        product: healthyActive._id,
+        productName: healthyActive.name,
+        sku: healthyActive.sku,
+        quantity: 1,
+        unitPriceMinor: 1000,
+        lineTotalMinor: 1000,
+      }],
+      currency: 'INR',
+      subtotalMinor: 1000,
+      shippingMinor: 0,
+      taxMinor: 0,
+      totalMinor: 1000,
+      shippingAddress: {
+        recipientName: 'Legacy Buyer',
+        phone: '+91 98765 43210',
+        addressLine1: '12 Example Road',
+        addressLine2: '',
+        city: 'Pune',
+        state: 'Maharashtra',
+        postalCode: '411001',
+        countryCode: 'IN',
+      },
+      requestHash: 'e'.repeat(64),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await Order.collection.insertMany([
+      {
+        ...baseLegacy,
+        orderNumber: 'RPP-DASH-LEGACY-PENDING',
+        paymentStatus: 'pending',
+        fulfillmentStatus: 'awaiting_payment',
+        idempotencyKey: 'dash-legacy-1',
+      },
+      {
+        ...baseLegacy,
+        orderNumber: 'RPP-DASH-LEGACY-CONFIRMED',
+        paymentStatus: 'paid',
+        fulfillmentStatus: 'awaiting_payment',
+        idempotencyKey: 'dash-legacy-2',
+      },
+      {
+        ...baseLegacy,
+        orderNumber: 'RPP-DASH-LEGACY-CANCELLED',
+        paymentStatus: 'expired',
+        fulfillmentStatus: 'cancelled',
+        idempotencyKey: 'dash-legacy-3',
+      },
+    ]);
+
+    const response = await api('/api/v1/admin/dashboard', { user: admin });
+
+    assert.equal(response.status, 200);
+    const { inventory, stockPurchases, orders } = response.body.data;
+
+    // Inventory (active products only for stock units / low / out / attention)
+    assert.equal(inventory.totalProducts, 6);
+    assert.equal(inventory.activeProducts, 4);
+    assert.equal(inventory.totalStockUnits, 26); // 0 + 1 + 5 + 20
+    assert.equal(inventory.outOfStockCount, 1);
+    assert.equal(inventory.lowStockCount, 2);
+    assert.deepEqual(
+      inventory.attentionProducts.map((p) => ({ sku: p.sku, stockQuantity: p.stockQuantity })),
+      [
+        { sku: 'SKU-ZERO', stockQuantity: 0 },
+        { sku: 'SKU-LOW-A', stockQuantity: 1 },
+        { sku: 'SKU-LOW-B', stockQuantity: 5 },
+      ]
+    );
+
+    // Stock purchases (2+3+4+5+6+7 = 27 units; 20000+45000+80000+125000+180000+245000 = 695000 paise)
+    assert.equal(stockPurchases.totalPurchases, 6);
+    assert.equal(stockPurchases.totalUnitsPurchased, 27);
+    assert.equal(stockPurchases.totalSpendMinor, 695000);
+    assert.equal(stockPurchases.recentPurchases.length, 5);
+    assert.equal(stockPurchases.recentPurchases[0].supplierName, 'Supplier 6');
+    assert.equal(stockPurchases.recentPurchases[4].supplierName, 'Supplier 2');
+
+    // Orders (new + legacy mapped identically and summing to totalOrders)
+    assert.deepEqual(orders, {
+      totalOrders: 7,
+      pending: 2,
+      confirmed: 1,
+      processing: 1,
+      shipped: 1,
+      delivered: 1,
+      cancelled: 1,
+    });
+    const statusSum =
+      orders.pending +
+      orders.confirmed +
+      orders.processing +
+      orders.shipped +
+      orders.delivered +
+      orders.cancelled;
+    assert.equal(statusSum, orders.totalOrders);
+    assert.equal(orders.pendingPaymentOrders, undefined);
+    assert.equal(orders.paidOrders, undefined);
   });
 
   it('lists and scopes admin order details with safe customer projections', async () => {
