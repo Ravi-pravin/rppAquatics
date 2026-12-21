@@ -99,6 +99,18 @@ describe('Role-based access control boundaries', () => {
     { path: '/api/v1/admin/dashboard', method: 'GET' },
     { path: '/api/v1/admin/products', method: 'GET' },
     { path: '/api/v1/admin/categories', method: 'GET' },
+    { path: '/api/v1/admin/stock-purchases', method: 'GET' },
+    {
+      path: '/api/v1/admin/stock-purchases',
+      method: 'POST',
+      body: {
+        productId: sampleId,
+        supplierName: 'Aquatics Wholesale',
+        quantity: 5,
+        unitCost: 100,
+        purchaseDate: '2026-01-10',
+      },
+    },
     { path: '/api/v1/admin/orders', method: 'GET' },
     { path: `/api/v1/admin/orders/${sampleId}`, method: 'GET' },
     {

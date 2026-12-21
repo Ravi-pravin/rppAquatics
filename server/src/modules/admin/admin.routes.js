@@ -17,6 +17,15 @@ import {
   adminProductListQuerySchema,
   updateOrderStatusSchema,
 } from './admin.validation.js';
+import {
+  createStockPurchase,
+  listStockPurchases,
+} from '../stockPurchases/stockPurchase.controller.js';
+import {
+  createStockPurchaseSchema,
+  listStockPurchasesQuerySchema,
+  validateStockPurchaseMoneyToken,
+} from '../stockPurchases/stockPurchase.validation.js';
 
 const router = Router();
 
@@ -33,5 +42,16 @@ router.patch(
 );
 router.get('/products', validateQuery(adminProductListQuerySchema), listProducts);
 router.get('/categories', validateQuery(adminCategoryListQuerySchema), listCategories);
+router.get(
+  '/stock-purchases',
+  validateQuery(listStockPurchasesQuerySchema),
+  listStockPurchases
+);
+router.post(
+  '/stock-purchases',
+  validateStockPurchaseMoneyToken,
+  validate(createStockPurchaseSchema),
+  createStockPurchase
+);
 
 export default router;

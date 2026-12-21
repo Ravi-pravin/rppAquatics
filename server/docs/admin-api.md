@@ -40,3 +40,12 @@ When a product `PATCH` changes `stockQuantity`, it must also provide
 | `GET` | `/api/v1/admin/orders` | Paginated orders; supports `page`, `limit` (1–50), `search`, and `status`. |
 | `GET` | `/api/v1/admin/orders/:id` | Order snapshots, customer/shipping details, and status history. |
 | `PATCH` | `/api/v1/admin/orders/:id/status` | Advance order status (`pending` → `confirmed` → `processing` → `shipped` → `delivered`) or cancel before delivery (atomically restores stock). |
+
+## Stock purchases
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/admin/stock-purchases` | Paginated purchase ledger; supports `page`, `limit` (1–50), and `product` filter. |
+| `POST` | `/api/v1/admin/stock-purchases` | Record a supplier stock purchase for an active product and atomically increment `stockQuantity` in one transaction. |
+
+Stock purchases are append-only (no edit or delete endpoints). Money is stored as integer paise (`unitCostMinor`, `totalCostMinor`).

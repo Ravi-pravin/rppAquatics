@@ -107,6 +107,10 @@ export default function AdminDashboardPage() {
             <strong>Manage products</strong>
             <span>Update catalog details, prices, stock, and visibility.</span>
           </Link>
+          <Link className="admin-shortcut" to="/admin/stock-purchases">
+            <strong>Stock purchases</strong>
+            <span>Record supplier deliveries and increase product inventory.</span>
+          </Link>
           <Link className="admin-shortcut" to="/admin/categories">
             <strong>Manage categories</strong>
             <span>Organize product categories and review references.</span>

@@ -37,3 +37,13 @@ export const updateOrderStatus = async (orderId, status) => {
   );
   return response.data?.data?.order ?? null;
 };
+
+export const listStockPurchases = async (params = {}) => {
+  const response = await apiClient.get('/admin/stock-purchases', { params: cleanParams(params) });
+  return response.data?.data ?? { stockPurchases: [], pagination: null };
+};
+
+export const createStockPurchase = async (payload) => {
+  const response = await apiClient.post('/admin/stock-purchases', payload);
+  return response.data?.data ?? null;
+};

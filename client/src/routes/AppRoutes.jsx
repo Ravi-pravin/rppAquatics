@@ -15,6 +15,7 @@ import AdminOrderDetailPage from '../admin/AdminOrderDetailPage.jsx';
 import AdminOrdersPage from '../admin/AdminOrdersPage.jsx';
 import AdminLayout from '../admin/AdminLayout.jsx';
 import AdminProductsPage from '../admin/AdminProductsPage.jsx';
+import AdminStockPurchasesPage from '../admin/AdminStockPurchasesPage.jsx';
 import AdminRoute from '../admin/AdminRoute.jsx';
 import CustomerRoute from './CustomerRoute.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
@@ -31,6 +32,7 @@ export default function AppRoutes() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboardPage />} />
           <Route path="products" element={<AdminProductsPage />} />
+          <Route path="stock-purchases" element={<AdminStockPurchasesPage />} />
           <Route path="categories" element={<AdminCategoriesPage />} />
           <Route path="orders" element={<AdminOrdersPage />} />
           <Route path="orders/:id" element={<AdminOrderDetailPage />} />
