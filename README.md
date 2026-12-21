@@ -58,6 +58,14 @@ To switch product and category images to ImageKit:
 2. **Set `VITE_IMAGE_BASE_URL`**: Set `VITE_IMAGE_BASE_URL=https://ik.imagekit.io/<your_imagekit_id>` in `client/.env.local` (and in your `develop` / `production` hosting environment variables) and rebuild/redeploy the client.
 3. **Update image paths in the admin panel**: In **Admin → Products** and **Admin → Categories**, enter either the full ImageKit URL or the relative path (e.g., `/products/betta.jpg`) for each item.
 
+Brand and editorial visuals resolved via `SITE_IMAGE_PATHS` in `client/src/utils/imageUrl.js`:
+
+| Visual | ImageKit path |
+| --- | --- |
+| Logo | `/rppProducts/aquarium/logo.jpg` |
+| Hero | `/rppProducts/aquarium/hero.jpeg` |
+| Inspiration | `/rppProducts/plants/lily.webp` |
+
 ## Documentation
 
 - [Deployment & 3-environment promotion guide](DEPLOYMENT.md)

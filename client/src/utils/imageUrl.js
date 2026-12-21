@@ -13,12 +13,12 @@ export const IMAGE_PLACEHOLDER_SRC =
 
 /**
  * Expected relative ImageKit paths for brand and editorial visuals.
- * Upload these three assets under /site/ in ImageKit and set VITE_IMAGE_BASE_URL.
+ * Upload these three assets to their ImageKit folders and set VITE_IMAGE_BASE_URL.
  */
 export const SITE_IMAGE_PATHS = Object.freeze({
-  logo: '/site/logo.jpg',
-  hero: '/site/hero.jpeg',
-  inspiration: '/site/lily.webp',
+  logo: '/rppProducts/aquarium/logo.jpg',
+  hero: '/rppProducts/aquarium/hero.jpeg',
+  inspiration: '/rppProducts/plants/lily.webp',
 });
 
 const getDefaultImageBaseUrl = () => {

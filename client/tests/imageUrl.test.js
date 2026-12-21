@@ -64,14 +64,22 @@ test('resolveImageUrl returns safe placeholder for empty, null, traversal, and u
 });
 
 test('resolveSiteImageUrl returns null without base URL and resolves ImageKit site paths when set', () => {
-  assert.equal(SITE_IMAGE_PATHS.logo, '/site/logo.jpg');
-  assert.equal(SITE_IMAGE_PATHS.hero, '/site/hero.jpeg');
-  assert.equal(SITE_IMAGE_PATHS.inspiration, '/site/lily.webp');
+  assert.equal(SITE_IMAGE_PATHS.logo, '/rppProducts/aquarium/logo.jpg');
+  assert.equal(SITE_IMAGE_PATHS.hero, '/rppProducts/aquarium/hero.jpeg');
+  assert.equal(SITE_IMAGE_PATHS.inspiration, '/rppProducts/plants/lily.webp');
 
   assert.equal(resolveSiteImageUrl(SITE_IMAGE_PATHS.hero, ''), null);
   assert.equal(
     resolveSiteImageUrl(SITE_IMAGE_PATHS.hero, 'https://ik.imagekit.io/demo/'),
-    'https://ik.imagekit.io/demo/site/hero.jpeg'
+    'https://ik.imagekit.io/demo/rppProducts/aquarium/hero.jpeg'
+  );
+  assert.equal(
+    resolveSiteImageUrl(SITE_IMAGE_PATHS.logo, 'https://ik.imagekit.io/demo'),
+    'https://ik.imagekit.io/demo/rppProducts/aquarium/logo.jpg'
+  );
+  assert.equal(
+    resolveSiteImageUrl(SITE_IMAGE_PATHS.inspiration, 'https://ik.imagekit.io/demo/'),
+    'https://ik.imagekit.io/demo/rppProducts/plants/lily.webp'
   );
   assert.equal(resolveSiteImageUrl('../evil.jpg', 'https://ik.imagekit.io/demo'), null);
 });
