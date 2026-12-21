@@ -8,16 +8,14 @@ import {
   listOrders,
   listCategories,
   listProducts,
-  updateOrderFulfillment,
-  requestOrderRefund,
+  updateOrderStatus,
 } from './admin.controller.js';
 import {
   adminOrderIdParamSchema,
   adminOrderListQuerySchema,
   adminCategoryListQuerySchema,
   adminProductListQuerySchema,
-  updateFulfillmentStatusSchema,
-  requestOrderRefundSchema,
+  updateOrderStatusSchema,
 } from './admin.validation.js';
 
 const router = Router();
@@ -28,16 +26,10 @@ router.get('/dashboard', getDashboard);
 router.get('/orders', validateQuery(adminOrderListQuerySchema), listOrders);
 router.get('/orders/:id', validateParams(adminOrderIdParamSchema), getOrder);
 router.patch(
-  '/orders/:id/fulfillment',
+  '/orders/:id/status',
   validateParams(adminOrderIdParamSchema),
-  validate(updateFulfillmentStatusSchema),
-  updateOrderFulfillment
-);
-router.post(
-  '/orders/:id/refunds',
-  validateParams(adminOrderIdParamSchema),
-  validate(requestOrderRefundSchema),
-  requestOrderRefund
+  validate(updateOrderStatusSchema),
+  updateOrderStatus
 );
 router.get('/products', validateQuery(adminProductListQuerySchema), listProducts);
 router.get('/categories', validateQuery(adminCategoryListQuerySchema), listCategories);

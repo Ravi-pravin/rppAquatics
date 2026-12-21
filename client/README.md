@@ -21,4 +21,4 @@ The client uses credentialed requests for the HttpOnly authentication cookie and
 
 Customer routes include catalog, cart, checkout, and order history/details. Admin routes are protected in the UI and must also be authorized by the backend. The UI restriction is not a security boundary.
 
-See the root project README and `server/docs/` for full setup, API, payment, webhook, and refund details.
+See the root project README and `server/docs/` for full setup and API details.

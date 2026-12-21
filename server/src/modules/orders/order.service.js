@@ -4,9 +4,7 @@ import ApiError from '../../utils/ApiError.js';
 import { parseMoneyToMinorUnits } from '../../utils/money.js';
 import Cart from '../cart/cart.model.js';
 import Product from '../products/product.model.js';
-import Order from './order.model.js';
-
-export const ORDER_RESERVATION_DURATION_MS = 15 * 60 * 1000;
+import Order, { resolveOrderStatus } from './order.model.js';
 
 const toMinorUnits = (amount) => {
   const minorUnits = parseMoneyToMinorUnits(amount);
@@ -75,9 +73,7 @@ export const toOrderResponse = (order) => ({
     postalCode: order.shippingAddress.postalCode,
     countryCode: order.shippingAddress.countryCode,
   },
-  paymentStatus: order.paymentStatus,
-  fulfillmentStatus: order.fulfillmentStatus,
-  reservationExpiresAt: order.reservationExpiresAt,
+  status: resolveOrderStatus(order),
   createdAt: order.createdAt,
   updatedAt: order.updatedAt,
 });
@@ -116,8 +112,7 @@ const ensureAvailableProduct = (product, quantity) => {
 
 export const createOrderFromCart = async (
   userId,
-  { idempotencyKey, shippingAddress },
-  now = new Date()
+  { idempotencyKey, shippingAddress }
 ) => {
   const requestHash = hashRequest(shippingAddress);
   const existingOrder = await getIdempotentOrder(userId, idempotencyKey);
@@ -164,7 +159,7 @@ export const createOrderFromCart = async (
             throw new ApiError(409, 'The order total is outside the supported range');
           }
 
-          const reservation = await Product.updateOne(
+          const stockUpdate = await Product.updateOne(
             {
               _id: product._id,
               isActive: true,
@@ -173,7 +168,7 @@ export const createOrderFromCart = async (
             { $inc: { stockQuantity: -cartItem.quantity } },
             { session }
           );
-          if (reservation.modifiedCount !== 1) {
+          if (stockUpdate.modifiedCount !== 1) {
             throw new ApiError(409, `Stock changed while checking out ${product.name}`);
           }
 
@@ -212,14 +207,17 @@ export const createOrderFromCart = async (
               taxMinor,
               totalMinor: subtotalMinor + shippingMinor + taxMinor,
               shippingAddress,
-              paymentStatus: 'pending',
-              fulfillmentStatus: 'awaiting_payment',
-              inventoryReservationStatus: 'reserved',
-              reservationExpiresAt: new Date(now.getTime() + ORDER_RESERVATION_DURATION_MS),
+              status: 'pending',
               idempotencyKey,
               requestHash,
             },
           ],
+          { session }
+        );
+
+        await Cart.updateOne(
+          { _id: cart._id },
+          { $set: { items: [] } },
           { session }
         );
 
@@ -273,121 +271,4 @@ export const getOrderForUser = async (userId, orderId) => {
     throw new ApiError(404, 'Order not found');
   }
   return toOrderResponse(order);
-};
-
-export const releaseExpiredReservation = async (orderId, now = new Date()) => {
-  if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
-    throw new TypeError('Reservation release time must be a valid Date');
-  }
-
-  const session = await mongoose.startSession();
-  let result;
-
-  try {
-    await session.withTransaction(
-      async () => {
-        const order = await Order.findOne({
-          _id: orderId,
-          inventoryReservationStatus: 'reserved',
-          paymentStatus: { $in: ['pending', 'failed'] },
-          reservationExpiresAt: { $lte: now },
-        }).session(session);
-
-        if (!order) {
-          const currentOrder = await Order.findById(orderId).session(session);
-          if (!currentOrder) {
-            throw new ApiError(404, 'Order not found');
-          }
-          result = {
-            released: false,
-            reason:
-              currentOrder.inventoryReservationStatus === 'reserved'
-                ? 'not_expired'
-                : 'already_released',
-            order: toOrderResponse(currentOrder),
-          };
-          return;
-        }
-
-        const products = await Product.find({
-          _id: { $in: order.items.map((item) => item.product) },
-        })
-          .select('_id')
-          .session(session);
-        const foundProductIds = new Set(products.map((product) => product._id.toString()));
-
-        if (order.items.some((item) => !foundProductIds.has(item.product.toString()))) {
-          throw new ApiError(
-            409,
-            'Reservation inventory could not be restored because a product is missing; the reservation remains pending and requires manual reconciliation'
-          );
-        }
-
-        for (const item of order.items) {
-          const restoration = await Product.updateOne(
-            { _id: item.product },
-            { $inc: { stockQuantity: item.quantity } },
-            { session }
-          );
-          if (restoration.modifiedCount !== 1) {
-            throw new ApiError(
-              409,
-              'Reservation inventory could not be restored; the reservation remains pending and requires manual reconciliation'
-            );
-          }
-        }
-
-        order.inventoryReservationStatus = 'released';
-        order.reservationReleasedAt = now;
-        order.paymentStatus = 'expired';
-        order.fulfillmentStatus = 'cancelled';
-        await order.save({ session });
-
-        result = { released: true, reason: 'expired', order: toOrderResponse(order) };
-      },
-      {
-        readConcern: { level: 'snapshot' },
-        writeConcern: { w: 'majority' },
-        readPreference: 'primary',
-      }
-    );
-
-    return result;
-  } finally {
-    await session.endSession();
-  }
-};
-
-export const releaseExpiredReservationsBatch = async ({
-  now = new Date(),
-  limit = 50,
-} = {}) => {
-  const boundedLimit = Math.min(100, Math.max(1, Math.trunc(limit) || 50));
-  const expiredOrders = await Order.find({
-    inventoryReservationStatus: 'reserved',
-    paymentStatus: { $in: ['pending', 'failed'] },
-    reservationExpiresAt: { $lte: now },
-  })
-    .sort({ reservationExpiresAt: 1, _id: 1 })
-    .limit(boundedLimit)
-    .select('_id')
-    .lean();
-
-  let released = 0;
-  const failures = [];
-
-  for (const order of expiredOrders) {
-    try {
-      const result = await releaseExpiredReservation(order._id, now);
-      if (result.released) released += 1;
-    } catch (error) {
-      failures.push({
-        orderId: order._id.toString(),
-        statusCode: error?.statusCode || 500,
-        message: error?.message || 'Reservation release failed',
-      });
-    }
-  }
-
-  return { checked: expiredOrders.length, released, failures };
 };

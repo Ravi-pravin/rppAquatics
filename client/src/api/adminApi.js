@@ -30,18 +30,10 @@ export const getOrder = async (orderId) => {
   return response.data?.data?.order ?? null;
 };
 
-export const updateOrderFulfillment = async (orderId, fulfillmentStatus) => {
+export const updateOrderStatus = async (orderId, status) => {
   const response = await apiClient.patch(
-    `/admin/orders/${encodeURIComponent(orderId)}/fulfillment`,
-    { fulfillmentStatus }
+    `/admin/orders/${encodeURIComponent(orderId)}/status`,
+    { status }
   );
   return response.data?.data?.order ?? null;
-};
-
-export const requestOrderRefund = async (orderId, refund) => {
-  const response = await apiClient.post(
-    `/admin/orders/${encodeURIComponent(orderId)}/refunds`,
-    refund
-  );
-  return response.data?.data ?? null;
 };

@@ -6,7 +6,7 @@ import FormMessage from '../components/FormMessage.jsx';
 import PageIntro from '../components/PageIntro.jsx';
 import { useCart } from '../hooks/useCart.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
-import { createIdempotencyKey } from '../utils/razorpayCheckout.js';
+import { createIdempotencyKey } from '../utils/orderUtils.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatPrice } from '../utils/catalog.js';
 
@@ -23,7 +23,7 @@ const INITIAL_ADDRESS = {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { cart, isLoading, error: cartError } = useCart();
+  const { cart, isLoading, error: cartError, refreshCart } = useCart();
   const [address, setAddress] = useState(INITIAL_ADDRESS);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,11 +64,12 @@ export default function CheckoutPage() {
         shippingAddress,
       });
       if (!order?.id) throw new Error('The server did not return the created order.');
-      navigate(`/orders/${encodeURIComponent(order.id)}`, {
-        state: { launchPayment: true },
+      await refreshCart().catch(() => {});
+      navigate(`/orders/${encodeURIComponent(order.id)}/confirmation`, {
+        replace: true,
       });
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Unable to create your order.'));
+      setError(getApiErrorMessage(requestError, 'Unable to place your order.'));
     } finally {
       submissionLock.current = false;
       setIsSubmitting(false);
@@ -82,7 +83,7 @@ export default function CheckoutPage() {
   return (
     <div className="container order-page">
       <PageIntro
-        eyebrow="Secure checkout"
+        eyebrow="Checkout"
         title="Shipping details"
         description="Your order total is calculated from current server-side product prices."
       />
@@ -139,9 +140,9 @@ export default function CheckoutPage() {
               />
             ) : null}
             <button className="button button-primary" type="submit" disabled={isSubmitting || !allItemsAvailable}>
-              {isSubmitting ? 'Creating order...' : 'Create order and continue to payment'}
+              {isSubmitting ? 'Placing order...' : 'Place order'}
             </button>
-            <p className="muted">Shipping and tax are currently ₹0.00. Your cart is retained until payment is verified.</p>
+            <p className="muted">Shipping and tax are currently ₹0.00. Your order will be placed with Pending status and payment will be arranged separately.</p>
           </form>
 
           <aside className="card order-summary">

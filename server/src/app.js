@@ -10,8 +10,6 @@ import adminRoutes from './modules/admin/admin.routes.js';
 import cartRoutes from './modules/cart/cart.routes.js';
 import categoryRoutes from './modules/categories/category.routes.js';
 import orderRoutes from './modules/orders/order.routes.js';
-import paymentRoutes from './modules/payments/payment.routes.js';
-import { receiveRazorpayWebhook } from './modules/payments/payment.controller.js';
 import productRoutes from './modules/products/product.routes.js';
 import { csrfProtection } from './middlewares/csrfProtection.js';
 import errorHandler from './middlewares/errorHandler.js';
@@ -59,11 +57,6 @@ app.use(
     },
   })
 );
-app.post(
-  '/api/v1/payments/webhook',
-  express.raw({ type: 'application/json', limit: '64kb' }),
-  receiveRazorpayWebhook
-);
 app.use(
   express.json({
     limit: '16kb',
@@ -80,7 +73,6 @@ app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/orders', orderRoutes);
-app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -1,16 +1,27 @@
+import mongoose from 'mongoose';
 import ApiError from '../../utils/ApiError.js';
 import Category from '../categories/category.model.js';
 import Product from '../products/product.model.js';
 import User from '../users/user.model.js';
-import Order from '../orders/order.model.js';
+import Order, {
+  buildOrderStatusFilter,
+  resolveOrderHistory,
+  resolveOrderStatus,
+} from '../orders/order.model.js';
 import { toOrderResponse } from '../orders/order.service.js';
-import PaymentAttempt from '../payments/paymentAttempt.model.js';
-import Refund from '../payments/refund.model.js';
-import { requestRefundForOrder } from '../payments/payment.service.js';
 import * as categoryService from '../categories/category.service.js';
 import * as productService from '../products/product.service.js';
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const ALLOWED_ORDER_TRANSITIONS = Object.freeze({
+  pending: new Set(['confirmed', 'cancelled']),
+  confirmed: new Set(['processing', 'cancelled']),
+  processing: new Set(['shipped', 'cancelled']),
+  shipped: new Set(['delivered', 'cancelled']),
+  delivered: new Set(),
+  cancelled: new Set(),
+});
 
 export const getDashboard = async () => {
   const [
@@ -18,23 +29,25 @@ export const getDashboard = async () => {
     activeProducts,
     totalCategories,
     activeCategories,
-    totalCustomers,
-    activeCustomers,
     totalOrders,
-    pendingPaymentOrders,
-    paidOrders,
+    pendingOrders,
+    confirmedOrders,
     processingOrders,
+    shippedOrders,
+    deliveredOrders,
+    cancelledOrders,
   ] = await Promise.all([
     Product.countDocuments({}),
     Product.countDocuments({ isActive: true }),
     Category.countDocuments({}),
     Category.countDocuments({ isActive: true }),
-    User.countDocuments({ role: 'customer' }),
-    User.countDocuments({ role: 'customer', isActive: true }),
     Order.countDocuments({}),
-    Order.countDocuments({ paymentStatus: { $in: ['pending', 'failed'] } }),
-    Order.countDocuments({ paymentStatus: 'paid' }),
-    Order.countDocuments({ fulfillmentStatus: 'processing' }),
+    Order.countDocuments(buildOrderStatusFilter('pending')),
+    Order.countDocuments(buildOrderStatusFilter('confirmed')),
+    Order.countDocuments(buildOrderStatusFilter('processing')),
+    Order.countDocuments(buildOrderStatusFilter('shipped')),
+    Order.countDocuments(buildOrderStatusFilter('delivered')),
+    Order.countDocuments(buildOrderStatusFilter('cancelled')),
   ]);
 
   return {
@@ -43,12 +56,13 @@ export const getDashboard = async () => {
       activeProducts,
       totalCategories,
       activeCategories,
-      totalCustomers,
-      activeCustomers,
       totalOrders,
-      pendingPaymentOrders,
-      paidOrders,
+      pendingOrders,
+      confirmedOrders,
       processingOrders,
+      shippedOrders,
+      deliveredOrders,
+      cancelledOrders,
     },
   };
 };
@@ -66,7 +80,7 @@ const toAdminOrder = (order) => ({
         email: order.user.email,
       }
     : null,
-  fulfillmentHistory: (order.fulfillmentHistory || []).map((entry) => ({
+  statusHistory: resolveOrderHistory(order).map((entry) => ({
     fromStatus: entry.fromStatus,
     toStatus: entry.toStatus,
     changedAt: entry.changedAt,
@@ -79,74 +93,8 @@ const toAdminOrder = (order) => ({
   })),
 });
 
-const withPaymentReconciliation = async (order) => {
-  const [paymentIssues, refunds, capturedAttempt] = await Promise.all([
-    PaymentAttempt.find({
-      order: order._id,
-      reconciliationRequired: true,
-    })
-      .select('status failureCode createdAt')
-      .sort({ createdAt: -1 })
-      .lean(),
-    Refund.find({ order: order._id })
-      .populate('requestedBy', 'name')
-      .sort({ createdAt: -1 })
-      .lean(),
-    PaymentAttempt.findOne({
-      order: order._id,
-      status: 'captured',
-      verifiedAt: { $ne: null },
-    })
-      .select('amountMinor refundedAmountMinor pendingRefundAmountMinor')
-      .lean(),
-  ]);
-  const refundedAmountMinor = capturedAttempt?.refundedAmountMinor || 0;
-  const pendingRefundAmountMinor = capturedAttempt?.pendingRefundAmountMinor || 0;
-  return {
-    ...toAdminOrder(order),
-    paymentReconciliationRequired: paymentIssues.length > 0,
-    paymentIssues: paymentIssues.map((issue) => ({
-      status: issue.status,
-      issue: issue.failureCode || 'payment_requires_review',
-      createdAt: issue.createdAt,
-    })),
-    refunds: refunds.map((refund) => ({
-      id: refund._id.toString(),
-      amountMinor: refund.amountMinor,
-      currency: refund.currency,
-      reason: refund.reason,
-      status: refund.status,
-      failureCode: refund.failureCode,
-      createdAt: refund.createdAt,
-      updatedAt: refund.updatedAt,
-      processedAt: refund.processedAt,
-      requestedBy: refund.requestedBy
-        ? { id: refund.requestedBy._id.toString(), name: refund.requestedBy.name }
-        : null,
-    })),
-    refundReconciliationRequired: refunds.some(
-      (refund) => refund.status === 'manual_reconciliation'
-    ),
-    refundBalance: capturedAttempt
-      ? {
-          capturedAmountMinor: capturedAttempt.amountMinor,
-          refundedAmountMinor,
-          pendingRefundAmountMinor,
-          refundableAmountMinor: Math.max(
-            0,
-            capturedAttempt.amountMinor - refundedAmountMinor - pendingRefundAmountMinor
-          ),
-        }
-      : null,
-  };
-};
-
 export const listOrders = async (query) => {
-  const filter = {};
-  if (query.paymentStatus !== 'all') filter.paymentStatus = query.paymentStatus;
-  if (query.fulfillmentStatus !== 'all') {
-    filter.fulfillmentStatus = query.fulfillmentStatus;
-  }
+  const filter = query.status && query.status !== 'all' ? buildOrderStatusFilter(query.status) : {};
   const skip = (query.page - 1) * query.limit;
   let orders;
   let total;
@@ -186,14 +134,14 @@ export const listOrders = async (query) => {
     ]);
     orders = await Order.populate(result?.orders || [], [
       { path: 'user', select: 'name email' },
-      { path: 'fulfillmentHistory.actor', select: 'name' },
+      { path: 'statusHistory.actor', select: 'name' },
     ]);
     total = result?.pagination?.[0]?.total || 0;
   } else {
     [orders, total] = await Promise.all([
       Order.find(filter)
         .populate('user', 'name email')
-        .populate('fulfillmentHistory.actor', 'name')
+        .populate('statusHistory.actor', 'name')
         .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(query.limit),
@@ -219,60 +167,93 @@ export const listOrders = async (query) => {
 export const getOrder = async (id) => {
   const order = await Order.findById(id)
     .populate('user', 'name email')
-    .populate('fulfillmentHistory.actor', 'name');
+    .populate('statusHistory.actor', 'name');
   if (!order) throw new ApiError(404, 'Order not found');
-  return withPaymentReconciliation(order);
+  return toAdminOrder(order);
 };
 
-const NEXT_FULFILLMENT_STATUS = Object.freeze({
-  awaiting_payment: new Set(['processing']),
-  processing: new Set(['shipped']),
-  shipped: new Set(['delivered']),
-  delivered: new Set(),
-  cancelled: new Set(),
-});
+export const updateOrderStatus = async (id, adminId, nextStatus) => {
+  const session = await mongoose.startSession();
+  let updatedOrder;
 
-export const updateOrderFulfillment = async (id, adminId, nextStatus) => {
-  const current = await Order.findById(id);
-  if (!current) throw new ApiError(404, 'Order not found');
-  if (
-    !['paid', 'partially_refunded'].includes(current.paymentStatus) ||
-    !NEXT_FULFILLMENT_STATUS[current.fulfillmentStatus]?.has(nextStatus)
-  ) {
-    throw new ApiError(409, 'This fulfillment status transition is not allowed');
-  }
+  try {
+    await session.withTransaction(
+      async () => {
+        updatedOrder = undefined;
+        const current = await Order.findById(id).session(session);
+        if (!current) {
+          throw new ApiError(404, 'Order not found');
+        }
 
-  const changedAt = new Date();
-  const updated = await Order.findOneAndUpdate(
-    {
-      _id: id,
-      paymentStatus: { $in: ['paid', 'partially_refunded'] },
-      fulfillmentStatus: current.fulfillmentStatus,
-    },
-    {
-      $set: { fulfillmentStatus: nextStatus },
-      $push: {
-        fulfillmentHistory: {
-          actor: adminId,
-          fromStatus: current.fulfillmentStatus,
-          toStatus: nextStatus,
-          changedAt,
-        },
+        const currentStatus = resolveOrderStatus(current);
+        if (!ALLOWED_ORDER_TRANSITIONS[currentStatus]?.has(nextStatus)) {
+          throw new ApiError(409, 'This order status transition is not allowed');
+        }
+
+        if (nextStatus === 'cancelled') {
+          const productIds = current.items.map((item) => item.product);
+          const products = await Product.find({ _id: { $in: productIds } })
+            .select('_id')
+            .session(session);
+          const foundIds = new Set(products.map((product) => product._id.toString()));
+
+          if (current.items.some((item) => !foundIds.has(item.product.toString()))) {
+            throw new ApiError(
+              409,
+              'Order cannot be cancelled automatically because a referenced product no longer exists'
+            );
+          }
+
+          for (const item of current.items) {
+            const restoration = await Product.updateOne(
+              { _id: item.product },
+              { $inc: { stockQuantity: item.quantity } },
+              { session }
+            );
+            if (restoration.modifiedCount !== 1) {
+              throw new ApiError(409, 'Order inventory could not be restored during cancellation');
+            }
+          }
+        }
+
+        const changedAt = new Date();
+        const optimisticFilter = current._doc?.status
+          ? { _id: id, status: current._doc.status }
+          : { _id: id, status: { $exists: false } };
+
+        const updated = await Order.findOneAndUpdate(
+          optimisticFilter,
+          {
+            $set: { status: nextStatus },
+            $push: {
+              statusHistory: {
+                actor: adminId,
+                fromStatus: currentStatus,
+                toStatus: nextStatus,
+                changedAt,
+              },
+            },
+          },
+          { returnDocument: 'after', runValidators: true, session }
+        )
+          .populate('user', 'name email')
+          .populate('statusHistory.actor', 'name');
+
+        if (!updated) {
+          throw new ApiError(409, 'Order changed while the status update was in progress');
+        }
+
+        updatedOrder = toAdminOrder(updated);
       },
-    },
-    { returnDocument: 'after', runValidators: true }
-  )
-    .populate('user', 'name email')
-    .populate('fulfillmentHistory.actor', 'name');
+      {
+        readConcern: { level: 'snapshot' },
+        writeConcern: { w: 'majority' },
+        readPreference: 'primary',
+      }
+    );
 
-  if (!updated) {
-    throw new ApiError(409, 'Order changed while the fulfillment update was in progress');
+    return updatedOrder;
+  } finally {
+    await session.endSession();
   }
-  return withPaymentReconciliation(updated);
-};
-
-export const requestOrderRefund = async (id, adminId, refundInput) => {
-  const refund = await requestRefundForOrder(adminId, id, refundInput);
-  const order = await getOrder(id);
-  return { refund, order };
 };

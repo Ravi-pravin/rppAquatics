@@ -1,9 +1,6 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import {
-  ORDER_FULFILLMENT_STATUSES,
-  ORDER_PAYMENT_STATUSES,
-} from '../orders/order.model.js';
+import { ORDER_STATUSES } from '../orders/order.model.js';
 
 const objectIdSchema = z
   .string()
@@ -62,12 +59,8 @@ export const adminOrderListQuerySchema = z.object({
   page: pageFields.page,
   limit: pageFields.limit,
   search: pageFields.search,
-  paymentStatus: z
-    .enum(['all', ...ORDER_PAYMENT_STATUSES])
-    .optional()
-    .default('all'),
-  fulfillmentStatus: z
-    .enum(['all', ...ORDER_FULFILLMENT_STATUSES])
+  status: z
+    .enum(['all', ...ORDER_STATUSES])
     .optional()
     .default('all'),
 });
@@ -76,21 +69,8 @@ export const adminOrderIdParamSchema = z.object({
   id: objectIdSchema,
 });
 
-export const updateFulfillmentStatusSchema = z
+export const updateOrderStatusSchema = z
   .object({
-    fulfillmentStatus: z.enum([...ORDER_FULFILLMENT_STATUSES]),
-  })
-  .strict();
-
-export const requestOrderRefundSchema = z
-  .object({
-    amountMinor: z.number().int().safe().positive(),
-    idempotencyKey: z
-      .string()
-      .trim()
-      .min(16)
-      .max(128)
-      .regex(/^[A-Za-z0-9._:-]+$/),
-    reason: z.string().trim().max(200).optional().default(''),
+    status: z.enum([...ORDER_STATUSES]),
   })
   .strict();

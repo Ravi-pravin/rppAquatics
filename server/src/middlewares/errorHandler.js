@@ -23,8 +23,6 @@ const errorHandler = (err, req, res, _next) => {
   const safeMessage = redactSensitiveData(message, [
     env.mongodbUri,
     env.jwtSecret,
-    env.razorpayKeySecret,
-    env.razorpayWebhookSecret,
   ]);
   const responseMessage =
     env.nodeEnv === 'production' && statusCode >= 500 ? 'Internal server error' : safeMessage;
@@ -34,8 +32,6 @@ const errorHandler = (err, req, res, _next) => {
       redactSensitiveData(err.stack || err.message || String(err), [
         env.mongodbUri,
         env.jwtSecret,
-        env.razorpayKeySecret,
-        env.razorpayWebhookSecret,
       ])
     );
   } else if (env.nodeEnv !== 'production') {

@@ -9,12 +9,13 @@ const METRICS = [
   { key: 'activeProducts', label: 'Active products' },
   { key: 'totalCategories', label: 'Total categories' },
   { key: 'activeCategories', label: 'Active categories' },
-  { key: 'totalCustomers', label: 'Customers' },
-  { key: 'activeCustomers', label: 'Active customers' },
-  { key: 'totalOrders', label: 'Orders' },
-  { key: 'pendingPaymentOrders', label: 'Pending payments' },
-  { key: 'paidOrders', label: 'Paid orders' },
+  { key: 'totalOrders', label: 'Total orders' },
+  { key: 'pendingOrders', label: 'Pending orders' },
+  { key: 'confirmedOrders', label: 'Confirmed orders' },
   { key: 'processingOrders', label: 'Processing orders' },
+  { key: 'shippedOrders', label: 'Shipped orders' },
+  { key: 'deliveredOrders', label: 'Delivered orders' },
+  { key: 'cancelledOrders', label: 'Cancelled orders' },
 ];
 
 export default function AdminDashboardPage() {
@@ -115,7 +116,7 @@ export default function AdminDashboardPage() {
 
       <section className="admin-panel">
         <h3>Order management</h3>
-        <p className="muted">Payment status is provider-controlled. Admins can review orders and advance fulfillment only.</p>
+        <p className="muted">Review customer orders, advance order status, or cancel orders before delivery.</p>
         <Link className="button button-secondary" to="/admin/orders">Manage orders</Link>
       </section>
     </div>

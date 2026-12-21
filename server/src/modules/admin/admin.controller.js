@@ -46,31 +46,15 @@ export const getOrder = asyncHandler(async (req, res) => {
   });
 });
 
-export const updateOrderFulfillment = asyncHandler(async (req, res) => {
-  const order = await adminService.updateOrderFulfillment(
+export const updateOrderStatus = asyncHandler(async (req, res) => {
+  const order = await adminService.updateOrderStatus(
     req.params.id,
     req.user._id,
-    req.body.fulfillmentStatus
+    req.body.status
   );
   res.status(200).json({
     success: true,
-    message: 'Order fulfillment status updated',
+    message: 'Order status updated successfully',
     data: { order },
-  });
-});
-
-export const requestOrderRefund = asyncHandler(async (req, res) => {
-  const result = await adminService.requestOrderRefund(
-    req.params.id,
-    req.user._id,
-    req.body
-  );
-  res.status(result.refund.status === 'pending' ? 202 : 200).json({
-    success: true,
-    message:
-      result.refund.status === 'pending'
-        ? 'Refund request submitted and awaiting provider confirmation'
-        : 'Refund request recorded',
-    data: result,
   });
 });
