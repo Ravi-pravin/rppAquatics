@@ -20,13 +20,21 @@ const errorHandler = (err, req, res, _next) => {
     message = 'A record with these details already exists';
   }
 
-  const safeMessage = redactSensitiveData(message, [env.mongodbUri, env.jwtSecret]);
+  const safeMessage = redactSensitiveData(message, [
+    env.mongodbUri,
+    env.jwtSecret,
+    env.proxySharedSecret,
+  ]);
   const responseMessage =
     env.nodeEnv === 'production' && statusCode >= 500 ? 'Internal server error' : safeMessage;
 
   if (statusCode >= 500) {
     console.error(
-      redactSensitiveData(err.stack || err.message || String(err), [env.mongodbUri, env.jwtSecret])
+      redactSensitiveData(err.stack || err.message || String(err), [
+        env.mongodbUri,
+        env.jwtSecret,
+        env.proxySharedSecret,
+      ])
     );
   } else if (env.nodeEnv !== 'production') {
     console.warn(`${statusCode} ${safeMessage}`);

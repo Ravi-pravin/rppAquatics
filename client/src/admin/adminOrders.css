@@ -1,0 +1,46 @@
+.admin-order-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.admin-order-data {
+  display: grid;
+  grid-template-columns: minmax(130px, max-content) minmax(0, 1fr);
+  gap: 0.45rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.admin-order-data dt {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.admin-order-data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-order-address {
+  color: var(--color-muted);
+  font-style: normal;
+  line-height: 1.6;
+}
+
+.admin-order-products {
+  grid-column: 1 / -1;
+}
+
+.admin-orders-table {
+  min-width: 860px;
+}
+
+@media (max-width: 760px) {
+  .admin-order-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-order-products {
+    grid-column: auto;
+  }
+}

@@ -7,6 +7,7 @@ import jsonwebtoken from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { authorizeRoles } from '../src/middlewares/authorizeRoles.js';
+import { signAccessToken } from '../src/modules/auth/auth.tokens.js';
 
 // These must be set before the application modules are imported, because
 // config/env.js validates the environment at module load time.
@@ -268,6 +269,27 @@ describe('Authentication API', () => {
     assert.equal(response.body.message, 'Invalid email or password');
   });
 
+  it('rejects /me with a valid token for an inactive user', async () => {
+    const user = await User.create({
+      name: 'Inactive Session User',
+      email: 'inactive-session@example.com',
+      password: VALID_PASSWORD,
+      isActive: false,
+    });
+
+    const token = signAccessToken(user._id);
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: token },
+    });
+
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: 'Authentication required',
+    });
+    assert.equal(response.body.data, undefined);
+  });
+
   it('rejects /me when the authentication cookie is missing', async () => {
     const response = await api('/api/v1/auth/me');
 
@@ -282,6 +304,15 @@ describe('Authentication API', () => {
 
     assert.equal(response.status, 401);
     assert.equal(response.body.success, false);
+  });
+
+  it('rejects a validly signed token with a malformed subject', async () => {
+    const response = await api('/api/v1/auth/me', {
+      cookies: { [env.cookieName]: signAccessToken('not-an-object-id') },
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(response.body.message, 'Authentication required');
   });
 
   it('rejects an expired JWT', async () => {
@@ -410,6 +441,64 @@ describe('Authentication API', () => {
 
     assert.equal(result.nextCalled, false);
     assert.equal(result.statusCode, 401);
+    assert.equal(result.body.success, false);
+  });
+
+  it('rejects authorizeRoles() with no arguments at setup time', () => {
+    assert.throws(() => authorizeRoles(), TypeError);
+  });
+
+  it('rejects an empty array passed as an allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles([]), TypeError);
+  });
+
+  it('rejects a nested array of roles at setup time', () => {
+    assert.throws(() => authorizeRoles(['admin']), TypeError);
+  });
+
+  it('rejects an undefined allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles(undefined), TypeError);
+  });
+
+  it('rejects a null allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles(null), TypeError);
+  });
+
+  it('rejects an empty string allowedRoles argument at setup time', () => {
+    assert.throws(() => authorizeRoles(''), TypeError);
+  });
+
+  it('rejects an unknown role name at setup time', () => {
+    assert.throws(() => authorizeRoles('superadmin'), TypeError);
+  });
+
+  it('allows a customer role when customer access is permitted', () => {
+    const result = runRoleMiddleware({ role: 'customer' }, 'customer');
+
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.body, null);
+  });
+
+  it('allows an admin role when admin access is permitted', () => {
+    const result = runRoleMiddleware({ role: 'admin' }, 'admin');
+
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.statusCode, 200);
+  });
+
+  it('rejects a request when req.user.role is missing', () => {
+    const result = runRoleMiddleware({}, 'admin');
+
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.body.success, false);
+  });
+
+  it('rejects a request when req.user.role is unexpected', () => {
+    const result = runRoleMiddleware({ role: 'superadmin' }, 'admin');
+
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
     assert.equal(result.body.success, false);
   });
 
