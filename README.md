@@ -55,7 +55,7 @@ All storefront and admin image rendering goes through one helper (`client/src/ut
 To switch product and category images to ImageKit:
 
 1. **Upload images**: Upload your images (e.g., from `assets/images/`) to your free ImageKit Media Library (such as `/products/betta.jpg`).
-2. **Set `VITE_IMAGE_BASE_URL`**: Set `VITE_IMAGE_BASE_URL=https://ik.imagekit.io/<your_imagekit_id>` in `client/.env.local` (and in your `develop` / `production` hosting environment variables) and rebuild/redeploy the client.
+2. **Set `VITE_IMAGE_BASE_URL`**: Set `VITE_IMAGE_BASE_URL=https://ik.imagekit.io/<your_imagekit_id>` in `client/.env.local` (and in your production Cloudflare Pages environment variables) and rebuild/redeploy the client.
 3. **Update image paths in the admin panel**: In **Admin → Products** and **Admin → Categories**, enter either the full ImageKit URL or the relative path (e.g., `/products/betta.jpg`) for each item.
 
 Brand, browser tab icon (favicon & `apple-touch-icon`), and editorial visuals resolved via `SITE_IMAGE_PATHS` in `client/src/utils/imageUrl.js` (when `VITE_IMAGE_BASE_URL` is unset, the UI falls back to CSS gradients/monograms and an inline green-circle `R` SVG favicon):
@@ -68,7 +68,7 @@ Brand, browser tab icon (favicon & `apple-touch-icon`), and editorial visuals re
 
 ## Documentation
 
-- [Deployment & 3-environment promotion guide](DEPLOYMENT.md)
+- [Deployment guide (local → production)](DEPLOYMENT.md)
 - [Backend setup and environment reference](server/docs/setup.md)
 - [Authentication API](server/docs/auth-api.md)
 - [Cart API](server/docs/cart-api.md)

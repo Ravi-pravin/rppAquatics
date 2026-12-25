@@ -1,5 +1,4 @@
-const HOP_BY_HOP_AND_SENSITIVE_HEADERS = new Set([
-  'authorization',
+const HOP_BY_HOP_HEADERS = new Set([
   'connection',
   'content-length',
   'host',
@@ -10,7 +9,6 @@ const HOP_BY_HOP_AND_SENSITIVE_HEADERS = new Set([
   'trailers',
   'transfer-encoding',
   'upgrade',
-  'x-proxy-secret',
 ]);
 
 const normalizeApiOrigin = (rawOrigin) => {
@@ -29,8 +27,7 @@ const normalizeApiOrigin = (rawOrigin) => {
  *
  * Keeps auth and CSRF cookies first-party (SameSite=Lax, Secure) while
  * forwarding Origin, Referer, Cookie, X-CSRF-Token, and X-Requested-With to
- * the Render backend unchanged. Strips the Basic Auth Authorization header so
- * develop gate credentials are never forwarded to the backend.
+ * the Render backend unchanged.
  */
 export async function onRequest(context) {
   const { request, env = {} } = context;
@@ -58,19 +55,13 @@ export async function onRequest(context) {
   const forwardedHeaders = new Headers();
   for (const [key, value] of request.headers.entries()) {
     const lower = key.toLowerCase();
-    if (HOP_BY_HOP_AND_SENSITIVE_HEADERS.has(lower) || lower.startsWith('cf-')) {
+    if (HOP_BY_HOP_HEADERS.has(lower) || lower.startsWith('cf-')) {
       continue;
     }
     forwardedHeaders.set(key, value);
   }
   forwardedHeaders.set('X-Forwarded-Host', incomingUrl.host);
   forwardedHeaders.set('X-Forwarded-Proto', incomingUrl.protocol.replace(':', ''));
-
-  const proxySharedSecret =
-    typeof env.PROXY_SHARED_SECRET === 'string' ? env.PROXY_SHARED_SECRET.trim() : '';
-  if (proxySharedSecret) {
-    forwardedHeaders.set('X-Proxy-Secret', proxySharedSecret);
-  }
 
   const method = request.method.toUpperCase();
   const hasBody = method !== 'GET' && method !== 'HEAD';

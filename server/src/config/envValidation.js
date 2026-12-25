@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const APP_ENVS = Object.freeze(['local', 'develop', 'production']);
+export const APP_ENVS = Object.freeze(['local', 'production']);
 
 const DURATION_PATTERN = /^(\d+)(ms|s|m|h|d)$/;
 const DURATION_UNIT_MS = {
@@ -103,12 +103,6 @@ const envSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
-  PROXY_SHARED_SECRET: z
-    .string()
-    .trim()
-    .min(16, 'PROXY_SHARED_SECRET must be at least 16 characters when set')
-    .optional()
-    .or(z.literal('')),
 });
 
 export const parseEnvConfig = (rawEnv) => {
@@ -123,19 +117,16 @@ export const parseEnvConfig = (rawEnv) => {
 
   const data = parsedEnv.data;
   const appEnv = data.APP_ENV;
-  const isHostedEnv = appEnv === 'develop' || appEnv === 'production';
   const isProduction = data.NODE_ENV === 'production' || appEnv === 'production';
   const errors = [];
 
-  if ((isProduction || isHostedEnv) && data.COOKIE_SECURE === 'false') {
+  if (isProduction && data.COOKIE_SECURE === 'false') {
     errors.push(
-      'COOKIE_SECURE: cannot be "false" in production or develop; auth cookies must be Secure.'
+      'COOKIE_SECURE: cannot be "false" in production; auth cookies must be Secure.'
     );
   }
 
-  const cookieSecure = data.COOKIE_SECURE
-    ? data.COOKIE_SECURE === 'true'
-    : isProduction || isHostedEnv;
+  const cookieSecure = data.COOKIE_SECURE ? data.COOKIE_SECURE === 'true' : isProduction;
   const corsAllowLocalhost = data.CORS_ALLOW_LOCALHOST === 'true';
 
   if (data.COOKIE_SAME_SITE === 'none' && !cookieSecure) {
@@ -144,27 +135,20 @@ export const parseEnvConfig = (rawEnv) => {
     );
   }
 
-  if (appEnv === 'production' || appEnv === 'develop') {
+  if (appEnv === 'production') {
     if (isWeakJwtSecret(data.JWT_SECRET)) {
       errors.push(
-        `JWT_SECRET: weak or example secret is not allowed when APP_ENV is "${appEnv}". Generate a random 48-byte secret.`
+        'JWT_SECRET: weak or example secret is not allowed when APP_ENV is "production". Generate a random 48-byte secret.'
       );
     }
 
     const clientUrlParsed = new URL(data.CLIENT_URL);
     if (isLocalhostUrl(data.CLIENT_URL)) {
-      errors.push(
-        `CLIENT_URL: cannot point to localhost when APP_ENV is "${appEnv}".`
-      );
+      errors.push('CLIENT_URL: cannot point to localhost when APP_ENV is "production".');
     }
     if (clientUrlParsed.protocol !== 'https:') {
-      errors.push(
-        `CLIENT_URL: must use https:// when APP_ENV is "${appEnv}".`
-      );
+      errors.push('CLIENT_URL: must use https:// when APP_ENV is "production".');
     }
-  }
-
-  if (appEnv === 'production') {
     if (corsAllowLocalhost) {
       errors.push('CORS_ALLOW_LOCALHOST: must be "false" when APP_ENV is "production".');
     }
@@ -188,7 +172,6 @@ export const parseEnvConfig = (rawEnv) => {
       appEnv,
       nodeEnv: data.NODE_ENV,
       isProduction,
-      isDevelop: appEnv === 'develop',
       port: data.PORT,
       clientUrl: new URL(data.CLIENT_URL).origin,
       rateLimitWindowMs: data.RATE_LIMIT_WINDOW_MS,
@@ -207,7 +190,6 @@ export const parseEnvConfig = (rawEnv) => {
       corsAllowLocalhost,
       authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
       authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
-      proxySharedSecret: data.PROXY_SHARED_SECRET || undefined,
     },
   };
 };

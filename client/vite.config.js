@@ -34,8 +34,8 @@ const siteIconsHtmlPlugin = (imageBaseUrl) => ({
 
 export default defineConfig(({ mode }) => {
   const environment = loadEnv(mode, configDirectory, '')
-  if ((mode === 'production' || mode === 'develop') && !environment.VITE_API_BASE_URL) {
-    throw new Error(`VITE_API_BASE_URL must be set for ${mode} builds.`)
+  if (mode === 'production' && !environment.VITE_API_BASE_URL) {
+    throw new Error('VITE_API_BASE_URL must be set for production builds.')
   }
 
   return {
