@@ -5,13 +5,16 @@ import { listOrders } from '../api/adminApi.js';
 import FormMessage from '../components/FormMessage.jsx';
 import Pagination from '../components/Pagination.jsx';
 import { formatDate } from '../utils/formatDate.js';
-import { formatMinorCurrency } from '../utils/orderUtils.js';
+import {
+  ORDER_STATUSES,
+  formatMinorCurrency,
+  formatOrderStatus,
+} from '../utils/orderUtils.js';
 import './adminOrders.css';
 
 const INITIAL_FILTERS = {
   search: '',
-  paymentStatus: 'all',
-  fulfillmentStatus: 'all',
+  status: 'all',
 };
 
 export default function AdminOrdersPage() {
@@ -69,7 +72,7 @@ export default function AdminOrdersPage() {
         <div>
           <p className="eyebrow">Store management</p>
           <h2>Orders</h2>
-          <p className="muted">Search orders, review payment status, and open fulfillment details.</p>
+          <p className="muted">Search orders, review customer details, and update order status.</p>
         </div>
         <button className="button button-secondary" type="button" onClick={loadOrders} disabled={isLoading}>
           Refresh
@@ -82,18 +85,11 @@ export default function AdminOrdersPage() {
           <input id="admin-order-search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={120} />
         </div>
         <div className="form-field">
-          <label htmlFor="admin-order-payment">Payment status</label>
-          <select id="admin-order-payment" name="paymentStatus" value={filters.paymentStatus} onChange={updateFilter}>
-            {['all', 'pending', 'paid', 'partially_refunded', 'failed', 'expired', 'refunded'].map((status) => (
-              <option key={status} value={status}>{status}</option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor="admin-order-fulfillment">Fulfillment status</label>
-          <select id="admin-order-fulfillment" name="fulfillmentStatus" value={filters.fulfillmentStatus} onChange={updateFilter}>
-            {['all', 'awaiting_payment', 'processing', 'shipped', 'delivered', 'cancelled'].map((status) => (
-              <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>
+          <label htmlFor="admin-order-status">Order status</label>
+          <select id="admin-order-status" name="status" value={filters.status} onChange={updateFilter}>
+            <option value="all">All statuses</option>
+            {ORDER_STATUSES.map((status) => (
+              <option key={status} value={status}>{formatOrderStatus(status)}</option>
             ))}
           </select>
         </div>
@@ -120,8 +116,7 @@ export default function AdminOrdersPage() {
                   <th>Customer</th>
                   <th>Date</th>
                   <th>Total</th>
-                  <th>Payment</th>
-                  <th>Fulfillment</th>
+                  <th>Status</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -132,8 +127,7 @@ export default function AdminOrdersPage() {
                     <td>{order.customer?.name || 'Customer unavailable'}</td>
                     <td>{formatDate(order.createdAt)}</td>
                     <td>{formatMinorCurrency(order.totalMinor)}</td>
-                    <td>{order.paymentStatus}</td>
-                    <td>{order.fulfillmentStatus.replaceAll('_', ' ')}</td>
+                    <td>{formatOrderStatus(order.status)}</td>
                     <td><Link to={`/admin/orders/${encodeURIComponent(order.id)}`}>Open</Link></td>
                   </tr>
                 ))}
@@ -142,10 +136,8 @@ export default function AdminOrdersPage() {
           </div>
           {pagination ? (
             <Pagination
-              page={pagination.page}
-              totalPages={pagination.totalPages}
+              pagination={pagination}
               onPageChange={setPage}
-              disabled={isLoading}
             />
           ) : null}
         </>

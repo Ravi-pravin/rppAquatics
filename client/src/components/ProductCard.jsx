@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { formatPrice, getProductPrice, getStockLabel } from '../utils/catalog.js';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 import AddToCartButton from './AddToCartButton.jsx';
-import WishlistButton from './WishlistButton.jsx';
 
 export default function ProductCard({ product, categoryName }) {
   const image = product?.images?.[0];
@@ -10,9 +10,17 @@ export default function ProductCard({ product, categoryName }) {
 
   return (
     <article className="product-card">
-      <Link className="product-card-media" to={`/products/${product.slug}`} aria-label={`View ${product.name}`}>
+      <Link
+        className="product-card-media"
+        to={`/products/${product.slug}`}
+        aria-label={`View ${product.name}`}
+      >
         {image?.url ? (
-          <img src={image.url} alt={image.altText || product.name} loading="lazy" />
+          <img
+            src={resolveImageUrl(image.url)}
+            alt={image.altText || product.name}
+            loading="lazy"
+          />
         ) : (
           <div className="product-image-placeholder" aria-hidden="true">
             <span>RPP</span>
@@ -23,9 +31,9 @@ export default function ProductCard({ product, categoryName }) {
 
       <div className="product-card-body">
         <p className="product-category-label">{categoryName || 'Aquatics'}</p>
-        <h2 className="product-card-title">
+        <h3 className="product-card-title">
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
-        </h2>
+        </h3>
 
         <div className="product-price-row" aria-label="Price">
           <span className="product-price-current">{formatPrice(price.current)}</span>
@@ -38,7 +46,6 @@ export default function ProductCard({ product, categoryName }) {
           {stock.label}
         </p>
         <AddToCartButton product={product} />
-        <WishlistButton productId={product.id} productName={product.name} />
       </div>
     </article>
   );

@@ -18,6 +18,7 @@ import {
 } from './productEditUtils.js';
 import FormMessage from '../components/FormMessage.jsx';
 import Pagination from '../components/Pagination.jsx';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 
 const EMPTY_FORM = {
   name: '',
@@ -529,14 +530,16 @@ export default function AdminProductsPage() {
             </div>
             <fieldset className="admin-image-fieldset">
               <legend>Product image URLs (up to 10)</legend>
+              <p className="muted">Full ImageKit link or path like /products/name.jpg</p>
               {form.images.map((image, index) => (
                 <div className="admin-image-row" key={`product-image-${index}`}>
                   <div className="form-field">
-                    <label htmlFor={`admin-product-image-${index}`}>Image URL {index + 1}</label>
+                    <label htmlFor={`admin-product-image-${index}`}>Image URL or path {index + 1}</label>
                     <input
                       id={`admin-product-image-${index}`}
-                      type="url"
+                      type="text"
                       maxLength={2048}
+                      placeholder="/products/name.jpg"
                       value={image.url}
                       onChange={(event) => setImageField(index, 'url', event.target.value)}
                     />
@@ -550,6 +553,13 @@ export default function AdminProductsPage() {
                       onChange={(event) => setImageField(index, 'altText', event.target.value)}
                     />
                   </div>
+                  {image.url.trim() ? (
+                    <img
+                      className="admin-image-preview"
+                      src={resolveImageUrl(image.url)}
+                      alt={image.altText || `Product preview ${index + 1}`}
+                    />
+                  ) : null}
                   <button
                     className="button button-secondary"
                     type="button"

@@ -5,8 +5,8 @@ import './admin.css';
 const ADMIN_LINKS = [
   { to: '/admin', label: 'Overview', end: true },
   { to: '/admin/products', label: 'Products' },
+  { to: '/admin/stock-purchases', label: 'Stock purchases' },
   { to: '/admin/categories', label: 'Categories' },
-  { to: '/admin/customers', label: 'Customers' },
   { to: '/admin/orders', label: 'Orders' },
 ];
 

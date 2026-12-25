@@ -7,6 +7,10 @@ import {
   parseMoneyToMinorUnits,
 } from '../../utils/money.js';
 import { readRawJsonObjectProperties } from '../../utils/rawJsonProperties.js';
+import {
+  IMAGE_URL_ERROR_MESSAGE,
+  isValidImageUrlOrPath,
+} from '../../utils/imageUrlValidation.js';
 
 const PRODUCT_MONEY_FIELDS = ['price', 'discountPrice'];
 const productMoneyMessages = {
@@ -71,8 +75,8 @@ const imageSchema = z.object({
   url: z
     .string()
     .trim()
-    .url('Image URL must be a valid URL')
-    .max(2048, 'Image URL must be at most 2048 characters'),
+    .max(2048, 'Image URL must be at most 2048 characters')
+    .refine(isValidImageUrlOrPath, IMAGE_URL_ERROR_MESSAGE),
   altText: z
     .string()
     .trim()

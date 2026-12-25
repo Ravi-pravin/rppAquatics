@@ -10,11 +10,13 @@ import adminRoutes from './modules/admin/admin.routes.js';
 import cartRoutes from './modules/cart/cart.routes.js';
 import categoryRoutes from './modules/categories/category.routes.js';
 import orderRoutes from './modules/orders/order.routes.js';
-import paymentRoutes from './modules/payments/payment.routes.js';
-import { receiveRazorpayWebhook } from './modules/payments/payment.controller.js';
 import productRoutes from './modules/products/product.routes.js';
-import wishlistRoutes from './modules/wishlist/wishlist.routes.js';
 import { csrfProtection } from './middlewares/csrfProtection.js';
+import {
+  createEnvironmentHeadersMiddleware,
+  createRobotsTxtHandler,
+} from './middlewares/environmentHeaders.js';
+import { createProxySharedSecretMiddleware } from './middlewares/proxySharedSecret.js';
 import errorHandler from './middlewares/errorHandler.js';
 import notFoundHandler from './middlewares/notFoundHandler.js';
 
@@ -23,6 +25,9 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
+app.use(createEnvironmentHeadersMiddleware(env.appEnv));
+app.get('/robots.txt', createRobotsTxtHandler(env.appEnv));
+app.use(createProxySharedSecretMiddleware(env.proxySharedSecret));
 app.use(
   cors({
     origin: env.corsAllowLocalhost ? [env.clientUrl, 'http://localhost:5173'] : env.clientUrl,
@@ -60,11 +65,6 @@ app.use(
     },
   })
 );
-app.post(
-  '/api/v1/payments/webhook',
-  express.raw({ type: 'application/json', limit: '64kb' }),
-  receiveRazorpayWebhook
-);
 app.use(
   express.json({
     limit: '16kb',
@@ -81,9 +81,7 @@ app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/orders', orderRoutes);
-app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/v1/products', productRoutes);
-app.use('/api/v1/wishlist', wishlistRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 

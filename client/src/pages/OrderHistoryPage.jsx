@@ -8,7 +8,7 @@ import Pagination from '../components/Pagination.jsx';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatDate } from '../utils/formatDate.js';
-import { formatMinorCurrency } from '../utils/orderUtils.js';
+import { formatMinorCurrency, formatOrderStatus } from '../utils/orderUtils.js';
 import './orders.css';
 
 export default function OrderHistoryPage() {
@@ -50,7 +50,7 @@ export default function OrderHistoryPage() {
 
   return (
     <div className="container order-page">
-      <PageIntro eyebrow="Account" title="Your orders" description="Review order status and payment details." />
+      <PageIntro eyebrow="Account" title="Your orders" description="Track your placed orders and view order details." />
       {isLoading ? <p role="status">Loading your orders...</p> : null}
       {!isLoading && error ? (
         <>
@@ -78,8 +78,7 @@ export default function OrderHistoryPage() {
                   <strong>{formatMinorCurrency(order.totalMinor)}</strong>
                 </div>
                 <div className="order-card-meta">
-                  <span>Payment: {order.paymentStatus}</span>
-                  <span>Fulfillment: {order.fulfillmentStatus.replaceAll('_', ' ')}</span>
+                  <span>Status: {formatOrderStatus(order.status)}</span>
                   <span>{order.items.length} product line(s)</span>
                 </div>
                 <Link className="button button-secondary" to={`/orders/${encodeURIComponent(order.id)}`}>View order</Link>
@@ -88,10 +87,8 @@ export default function OrderHistoryPage() {
           </div>
           {pagination ? (
             <Pagination
-              page={pagination.page}
-              totalPages={pagination.totalPages}
+              pagination={pagination}
               onPageChange={setPage}
-              disabled={isLoading}
             />
           ) : null}
         </>

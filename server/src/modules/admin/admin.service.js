@@ -1,71 +1,182 @@
+import mongoose from 'mongoose';
 import ApiError from '../../utils/ApiError.js';
-import Category from '../categories/category.model.js';
 import Product from '../products/product.model.js';
+import StockPurchase from '../stockPurchases/stockPurchase.model.js';
 import User from '../users/user.model.js';
-import Order from '../orders/order.model.js';
+import Order, {
+  ORDER_EFFECTIVE_STATUS_EXPR,
+  ORDER_STATUSES,
+  buildOrderStatusFilter,
+  resolveOrderHistory,
+  resolveOrderStatus,
+} from '../orders/order.model.js';
 import { toOrderResponse } from '../orders/order.service.js';
-import PaymentAttempt from '../payments/paymentAttempt.model.js';
-import Refund from '../payments/refund.model.js';
-import { requestRefundForOrder } from '../payments/payment.service.js';
 import * as categoryService from '../categories/category.service.js';
 import * as productService from '../products/product.service.js';
 
+const LOW_STOCK_THRESHOLD = 5;
+const ATTENTION_PRODUCTS_LIMIT = 10;
+const RECENT_PURCHASES_LIMIT = 5;
+
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const buildStatusFilter = (status) => {
-  if (status === 'all') return {};
-  return { isActive: status === 'active' };
-};
-
-const toPagination = (page, limit, total) => {
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  return {
-    page,
-    limit,
-    total,
-    totalPages,
-    hasNextPage: page < totalPages,
-    hasPreviousPage: page > 1,
-  };
-};
+const ALLOWED_ORDER_TRANSITIONS = Object.freeze({
+  pending: new Set(['confirmed', 'cancelled']),
+  confirmed: new Set(['processing', 'cancelled']),
+  processing: new Set(['shipped', 'cancelled']),
+  shipped: new Set(['delivered', 'cancelled']),
+  delivered: new Set(),
+  cancelled: new Set(),
+});
 
 export const getDashboard = async () => {
-  const [
-    totalProducts,
-    activeProducts,
-    totalCategories,
-    activeCategories,
-    totalCustomers,
-    activeCustomers,
-    totalOrders,
-    pendingPaymentOrders,
-    paidOrders,
-    processingOrders,
-  ] = await Promise.all([
-    Product.countDocuments({}),
-    Product.countDocuments({ isActive: true }),
-    Category.countDocuments({}),
-    Category.countDocuments({ isActive: true }),
-    User.countDocuments({ role: 'customer' }),
-    User.countDocuments({ role: 'customer', isActive: true }),
-    Order.countDocuments({}),
-    Order.countDocuments({ paymentStatus: { $in: ['pending', 'failed'] } }),
-    Order.countDocuments({ paymentStatus: 'paid' }),
-    Order.countDocuments({ fulfillmentStatus: 'processing' }),
+  const [inventoryAgg, purchaseAgg, recentPurchases, orderStatusAgg] = await Promise.all([
+    Product.aggregate([
+      {
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                totalProducts: { $sum: 1 },
+                activeProducts: { $sum: { $cond: ['$isActive', 1, 0] } },
+                totalStockUnits: {
+                  $sum: { $cond: ['$isActive', '$stockQuantity', 0] },
+                },
+                outOfStockCount: {
+                  $sum: {
+                    $cond: [
+                      { $and: ['$isActive', { $eq: ['$stockQuantity', 0] }] },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+                lowStockCount: {
+                  $sum: {
+                    $cond: [
+                      {
+                        $and: [
+                          '$isActive',
+                          { $gte: ['$stockQuantity', 1] },
+                          { $lte: ['$stockQuantity', LOW_STOCK_THRESHOLD] },
+                        ],
+                      },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+          attentionProducts: [
+            {
+              $match: {
+                isActive: true,
+                stockQuantity: { $lte: LOW_STOCK_THRESHOLD },
+              },
+            },
+            { $sort: { stockQuantity: 1, name: 1, _id: 1 } },
+            { $limit: ATTENTION_PRODUCTS_LIMIT },
+            {
+              $project: {
+                name: 1,
+                sku: 1,
+                stockQuantity: 1,
+              },
+            },
+          ],
+        },
+      },
+    ]),
+    StockPurchase.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalPurchases: { $sum: 1 },
+          totalUnitsPurchased: { $sum: '$quantity' },
+          totalSpendMinor: { $sum: '$totalCostMinor' },
+        },
+      },
+    ]),
+    StockPurchase.find({})
+      .populate('recordedBy', 'name')
+      .sort({ purchaseDate: -1, createdAt: -1, _id: -1 })
+      .limit(RECENT_PURCHASES_LIMIT)
+      .lean(),
+    Order.aggregate([
+      {
+        $project: {
+          effectiveStatus: ORDER_EFFECTIVE_STATUS_EXPR,
+        },
+      },
+      {
+        $group: {
+          _id: '$effectiveStatus',
+          count: { $sum: 1 },
+        },
+      },
+    ]),
   ]);
 
+  const inventorySummary = inventoryAgg[0]?.summary?.[0] || {};
+  const attentionProducts = (inventoryAgg[0]?.attentionProducts || []).map((product) => ({
+    id: product._id.toString(),
+    name: product.name,
+    sku: product.sku,
+    stockQuantity: product.stockQuantity,
+  }));
+
+  const purchaseSummary = purchaseAgg[0] || {};
+
+  const orderCounts = ORDER_STATUSES.reduce((acc, status) => {
+    acc[status] = 0;
+    return acc;
+  }, {});
+  for (const row of orderStatusAgg) {
+    if (Object.prototype.hasOwnProperty.call(orderCounts, row._id)) {
+      orderCounts[row._id] = row.count;
+    }
+  }
+  const totalOrders = ORDER_STATUSES.reduce((sum, status) => sum + orderCounts[status], 0);
+
   return {
-    metrics: {
-      totalProducts,
-      activeProducts,
-      totalCategories,
-      activeCategories,
-      totalCustomers,
-      activeCustomers,
+    inventory: {
+      totalProducts: inventorySummary.totalProducts || 0,
+      activeProducts: inventorySummary.activeProducts || 0,
+      totalStockUnits: inventorySummary.totalStockUnits || 0,
+      outOfStockCount: inventorySummary.outOfStockCount || 0,
+      lowStockCount: inventorySummary.lowStockCount || 0,
+      lowStockThreshold: LOW_STOCK_THRESHOLD,
+      attentionProducts,
+    },
+    stockPurchases: {
+      totalPurchases: purchaseSummary.totalPurchases || 0,
+      totalUnitsPurchased: purchaseSummary.totalUnitsPurchased || 0,
+      totalSpendMinor: purchaseSummary.totalSpendMinor || 0,
+      recentPurchases: recentPurchases.map((purchase) => ({
+        id: purchase._id.toString(),
+        productId: purchase.product.toString(),
+        productName: purchase.productName,
+        sku: purchase.sku,
+        supplierName: purchase.supplierName,
+        quantity: purchase.quantity,
+        currency: purchase.currency,
+        unitCostMinor: purchase.unitCostMinor,
+        totalCostMinor: purchase.totalCostMinor,
+        purchaseDate: purchase.purchaseDate,
+        recordedBy: purchase.recordedBy?._id
+          ? {
+              id: purchase.recordedBy._id.toString(),
+              name: purchase.recordedBy.name,
+            }
+          : null,
+      })),
+    },
+    orders: {
       totalOrders,
-      pendingPaymentOrders,
-      paidOrders,
-      processingOrders,
+      ...orderCounts,
     },
   };
 };
@@ -73,52 +184,6 @@ export const getDashboard = async () => {
 export const listProducts = (query) => productService.listAdminProducts(query);
 
 export const listCategories = (query) => categoryService.listAdminCategories(query);
-
-export const listCustomers = async (query) => {
-  const filter = { role: 'customer', ...buildStatusFilter(query.status) };
-  if (query.search) {
-    const search = new RegExp(escapeRegex(query.search), 'i');
-    filter.$or = [{ name: search }, { email: search }];
-  }
-
-  const skip = (query.page - 1) * query.limit;
-  const [customers, total] = await Promise.all([
-    User.find(filter)
-      .select('name email role isActive createdAt updatedAt')
-      .sort(query.sort)
-      .skip(skip)
-      .limit(query.limit),
-    User.countDocuments(filter),
-  ]);
-
-  return {
-    customers: customers.map((customer) => customer.toSafeObject()),
-    pagination: toPagination(query.page, query.limit, total),
-  };
-};
-
-export const getCustomer = async (id) => {
-  const customer = await User.findOne({ _id: id, role: 'customer' }).select(
-    'name email role isActive createdAt updatedAt'
-  );
-  if (!customer) {
-    throw new ApiError(404, 'Customer not found');
-  }
-  return customer.toSafeObject();
-};
-
-export const updateCustomerStatus = async (id, { isActive }) => {
-  const customer = await User.findOneAndUpdate(
-    { _id: id, role: 'customer' },
-    { $set: { isActive } },
-    { returnDocument: 'after', runValidators: true }
-  ).select('name email role isActive createdAt updatedAt');
-
-  if (!customer) {
-    throw new ApiError(404, 'Customer not found');
-  }
-  return customer.toSafeObject();
-};
 
 const toAdminOrder = (order) => ({
   ...toOrderResponse(order),
@@ -129,7 +194,7 @@ const toAdminOrder = (order) => ({
         email: order.user.email,
       }
     : null,
-  fulfillmentHistory: (order.fulfillmentHistory || []).map((entry) => ({
+  statusHistory: resolveOrderHistory(order).map((entry) => ({
     fromStatus: entry.fromStatus,
     toStatus: entry.toStatus,
     changedAt: entry.changedAt,
@@ -142,74 +207,8 @@ const toAdminOrder = (order) => ({
   })),
 });
 
-const withPaymentReconciliation = async (order) => {
-  const [paymentIssues, refunds, capturedAttempt] = await Promise.all([
-    PaymentAttempt.find({
-      order: order._id,
-      reconciliationRequired: true,
-    })
-      .select('status failureCode createdAt')
-      .sort({ createdAt: -1 })
-      .lean(),
-    Refund.find({ order: order._id })
-      .populate('requestedBy', 'name')
-      .sort({ createdAt: -1 })
-      .lean(),
-    PaymentAttempt.findOne({
-      order: order._id,
-      status: 'captured',
-      verifiedAt: { $ne: null },
-    })
-      .select('amountMinor refundedAmountMinor pendingRefundAmountMinor')
-      .lean(),
-  ]);
-  const refundedAmountMinor = capturedAttempt?.refundedAmountMinor || 0;
-  const pendingRefundAmountMinor = capturedAttempt?.pendingRefundAmountMinor || 0;
-  return {
-    ...toAdminOrder(order),
-    paymentReconciliationRequired: paymentIssues.length > 0,
-    paymentIssues: paymentIssues.map((issue) => ({
-      status: issue.status,
-      issue: issue.failureCode || 'payment_requires_review',
-      createdAt: issue.createdAt,
-    })),
-    refunds: refunds.map((refund) => ({
-      id: refund._id.toString(),
-      amountMinor: refund.amountMinor,
-      currency: refund.currency,
-      reason: refund.reason,
-      status: refund.status,
-      failureCode: refund.failureCode,
-      createdAt: refund.createdAt,
-      updatedAt: refund.updatedAt,
-      processedAt: refund.processedAt,
-      requestedBy: refund.requestedBy
-        ? { id: refund.requestedBy._id.toString(), name: refund.requestedBy.name }
-        : null,
-    })),
-    refundReconciliationRequired: refunds.some(
-      (refund) => refund.status === 'manual_reconciliation'
-    ),
-    refundBalance: capturedAttempt
-      ? {
-          capturedAmountMinor: capturedAttempt.amountMinor,
-          refundedAmountMinor,
-          pendingRefundAmountMinor,
-          refundableAmountMinor: Math.max(
-            0,
-            capturedAttempt.amountMinor - refundedAmountMinor - pendingRefundAmountMinor
-          ),
-        }
-      : null,
-  };
-};
-
 export const listOrders = async (query) => {
-  const filter = {};
-  if (query.paymentStatus !== 'all') filter.paymentStatus = query.paymentStatus;
-  if (query.fulfillmentStatus !== 'all') {
-    filter.fulfillmentStatus = query.fulfillmentStatus;
-  }
+  const filter = query.status && query.status !== 'all' ? buildOrderStatusFilter(query.status) : {};
   const skip = (query.page - 1) * query.limit;
   let orders;
   let total;
@@ -249,14 +248,14 @@ export const listOrders = async (query) => {
     ]);
     orders = await Order.populate(result?.orders || [], [
       { path: 'user', select: 'name email' },
-      { path: 'fulfillmentHistory.actor', select: 'name' },
+      { path: 'statusHistory.actor', select: 'name' },
     ]);
     total = result?.pagination?.[0]?.total || 0;
   } else {
     [orders, total] = await Promise.all([
       Order.find(filter)
         .populate('user', 'name email')
-        .populate('fulfillmentHistory.actor', 'name')
+        .populate('statusHistory.actor', 'name')
         .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(query.limit),
@@ -282,60 +281,93 @@ export const listOrders = async (query) => {
 export const getOrder = async (id) => {
   const order = await Order.findById(id)
     .populate('user', 'name email')
-    .populate('fulfillmentHistory.actor', 'name');
+    .populate('statusHistory.actor', 'name');
   if (!order) throw new ApiError(404, 'Order not found');
-  return withPaymentReconciliation(order);
+  return toAdminOrder(order);
 };
 
-const NEXT_FULFILLMENT_STATUS = Object.freeze({
-  awaiting_payment: new Set(['processing']),
-  processing: new Set(['shipped']),
-  shipped: new Set(['delivered']),
-  delivered: new Set(),
-  cancelled: new Set(),
-});
+export const updateOrderStatus = async (id, adminId, nextStatus) => {
+  const session = await mongoose.startSession();
+  let updatedOrder;
 
-export const updateOrderFulfillment = async (id, adminId, nextStatus) => {
-  const current = await Order.findById(id);
-  if (!current) throw new ApiError(404, 'Order not found');
-  if (
-    !['paid', 'partially_refunded'].includes(current.paymentStatus) ||
-    !NEXT_FULFILLMENT_STATUS[current.fulfillmentStatus]?.has(nextStatus)
-  ) {
-    throw new ApiError(409, 'This fulfillment status transition is not allowed');
-  }
+  try {
+    await session.withTransaction(
+      async () => {
+        updatedOrder = undefined;
+        const current = await Order.findById(id).session(session);
+        if (!current) {
+          throw new ApiError(404, 'Order not found');
+        }
 
-  const changedAt = new Date();
-  const updated = await Order.findOneAndUpdate(
-    {
-      _id: id,
-      paymentStatus: { $in: ['paid', 'partially_refunded'] },
-      fulfillmentStatus: current.fulfillmentStatus,
-    },
-    {
-      $set: { fulfillmentStatus: nextStatus },
-      $push: {
-        fulfillmentHistory: {
-          actor: adminId,
-          fromStatus: current.fulfillmentStatus,
-          toStatus: nextStatus,
-          changedAt,
-        },
+        const currentStatus = resolveOrderStatus(current);
+        if (!ALLOWED_ORDER_TRANSITIONS[currentStatus]?.has(nextStatus)) {
+          throw new ApiError(409, 'This order status transition is not allowed');
+        }
+
+        if (nextStatus === 'cancelled') {
+          const productIds = current.items.map((item) => item.product);
+          const products = await Product.find({ _id: { $in: productIds } })
+            .select('_id')
+            .session(session);
+          const foundIds = new Set(products.map((product) => product._id.toString()));
+
+          if (current.items.some((item) => !foundIds.has(item.product.toString()))) {
+            throw new ApiError(
+              409,
+              'Order cannot be cancelled automatically because a referenced product no longer exists'
+            );
+          }
+
+          for (const item of current.items) {
+            const restoration = await Product.updateOne(
+              { _id: item.product },
+              { $inc: { stockQuantity: item.quantity } },
+              { session }
+            );
+            if (restoration.modifiedCount !== 1) {
+              throw new ApiError(409, 'Order inventory could not be restored during cancellation');
+            }
+          }
+        }
+
+        const changedAt = new Date();
+        const optimisticFilter = current._doc?.status
+          ? { _id: id, status: current._doc.status }
+          : { _id: id, status: { $exists: false } };
+
+        const updated = await Order.findOneAndUpdate(
+          optimisticFilter,
+          {
+            $set: { status: nextStatus },
+            $push: {
+              statusHistory: {
+                actor: adminId,
+                fromStatus: currentStatus,
+                toStatus: nextStatus,
+                changedAt,
+              },
+            },
+          },
+          { returnDocument: 'after', runValidators: true, session }
+        )
+          .populate('user', 'name email')
+          .populate('statusHistory.actor', 'name');
+
+        if (!updated) {
+          throw new ApiError(409, 'Order changed while the status update was in progress');
+        }
+
+        updatedOrder = toAdminOrder(updated);
       },
-    },
-    { returnDocument: 'after', runValidators: true }
-  )
-    .populate('user', 'name email')
-    .populate('fulfillmentHistory.actor', 'name');
+      {
+        readConcern: { level: 'snapshot' },
+        writeConcern: { w: 'majority' },
+        readPreference: 'primary',
+      }
+    );
 
-  if (!updated) {
-    throw new ApiError(409, 'Order changed while the fulfillment update was in progress');
+    return updatedOrder;
+  } finally {
+    await session.endSession();
   }
-  return withPaymentReconciliation(updated);
-};
-
-export const requestOrderRefund = async (id, adminId, refundInput) => {
-  const refund = await requestRefundForOrder(adminId, id, refundInput);
-  const order = await getOrder(id);
-  return { refund, order };
 };

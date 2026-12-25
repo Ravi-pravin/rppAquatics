@@ -5,10 +5,10 @@ import { listCategories } from '../api/categoryApi.js';
 import { getProductBySlug } from '../api/productApi.js';
 import PageIntro from '../components/PageIntro.jsx';
 import AddToCartButton from '../components/AddToCartButton.jsx';
-import WishlistButton from '../components/WishlistButton.jsx';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatPrice, getProductPrice, getStockLabel } from '../utils/catalog.js';
+import { resolveImageUrl } from '../utils/imageUrl.js';
 
 export default function ProductDetailPage() {
   const { slug = '' } = useParams();
@@ -123,7 +123,7 @@ export default function ProductDetailPage() {
             <div className="product-detail-media">
               <div className="product-detail-image-wrap">
                 {selectedImage ? (
-                  <img src={selectedImage} alt={product.name} className="product-detail-image" />
+                  <img src={resolveImageUrl(selectedImage)} alt={product.name} className="product-detail-image" />
                 ) : (
                   <div className="product-image-placeholder product-image-placeholder-large" aria-hidden="true">
                     <span>RPP</span>
@@ -142,7 +142,7 @@ export default function ProductDetailPage() {
                       aria-label={`Show image ${index + 1}`}
                       aria-pressed={selectedImage === image.url}
                     >
-                      <img src={image.url} alt={image.altText || `${product.name} image ${index + 1}`} loading="lazy" />
+                      <img src={resolveImageUrl(image.url)} alt={image.altText || `${product.name} image ${index + 1}`} loading="lazy" />
                     </button>
                   ))}
                 </div>
@@ -161,7 +161,6 @@ export default function ProductDetailPage() {
                 {stock.label}
               </p>
               <AddToCartButton product={product} />
-              <WishlistButton productId={product.id} productName={product.name} />
 
               <div className="product-detail-section">
                 <h2>Description</h2>

@@ -7,237 +7,363 @@ import { validateDevSeedMongoUri } from './seedDevCatalogSafety.js';
 
 const CONFIRM_FLAG = '--confirm-development-seed';
 
+// Local development test categories matching the RPP Aquatics shop and ImageKit folders.
 const categoriesToSeed = [
   {
-    name: 'Aquatic Plants',
-    slug: 'aquatic-plants',
-    description: 'Live freshwater plants for aquascaping, oxygenation, and natural aquarium balance.',
+    name: 'Fish',
+    slug: 'fish',
+    description: 'Freshwater aquarium fish for community and planted tanks.',
     image: {
-      url: 'https://images.unsplash.com/photo-1520301255226-bf5f144451c1?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Green aquatic plants growing in a freshwater aquarium',
+      url: '/rppProducts/fish/gold%20fish.webp',
+      altText: 'Gold Fish swimming in a freshwater aquarium',
     },
     isActive: true,
   },
   {
-    name: 'Fish Food & Nutrition',
-    slug: 'fish-food-nutrition',
-    description: 'Quality daily nutrition and specialty foods for tropical fish, shrimp, and community tanks.',
+    name: 'Plants',
+    slug: 'plants',
+    description: 'Live freshwater aquarium plants for natural aquascapes.',
     image: {
-      url: 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Colorful tropical fish swimming in an aquarium',
+      url: '/rppProducts/plants/amazon%20sward.jpg',
+      altText: 'Amazon Sword freshwater aquarium plant',
     },
     isActive: true,
   },
   {
-    name: 'Aquascaping Tools',
-    slug: 'aquascaping-tools',
-    description: 'Precision tools and accessories for planting, trimming, and maintaining planted aquariums.',
+    name: 'Fish Food',
+    slug: 'fish-food',
+    description: 'Daily nutrition and specialty fish food for healthy tanks.',
     image: {
-      url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Aquarium aquascape with rocks and plants',
+      url: '/rppProducts/fish-food/tetra%20bites.jpg',
+      altText: 'Tetra Bites fish food container',
     },
     isActive: true,
   },
   {
-    name: 'Tanks & Equipment',
-    slug: 'tanks-equipment',
-    description: 'Essential aquarium equipment for healthy water, filtration, and reliable tank setups.',
+    name: 'Accessories',
+    slug: 'accessories',
+    description: 'Essential filters, air motors, and aquarium care accessories.',
     image: {
-      url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80',
-      altText: 'Aquarium tank with clear water and aquatic life',
+      url: '/rppProducts/accessories/filter.jpg',
+      altText: 'Aquarium filter accessory',
+    },
+    isActive: true,
+  },
+  {
+    name: 'Shrimps',
+    slug: 'shrimps',
+    description: 'Freshwater ornamental shrimp for planted and nano aquariums.',
+    image: {
+      url: '/rppProducts/Shrimps/cardinia%20shrimp.jpg',
+      altText: 'Cardinia Shrimp in a freshwater aquarium',
+    },
+    isActive: true,
+  },
+  {
+    name: 'Snails',
+    slug: 'snails',
+    description: 'Freshwater aquarium snails that help keep tanks clean.',
+    image: {
+      url: '/rppProducts/Shrimps/Snail/apple%20snail.jpg',
+      altText: 'Apple Snail in a freshwater aquarium',
     },
     isActive: true,
   },
 ];
 
+/**
+ * Local development test products matching the RPP Aquatics shop.
+ *
+ * NOTE: All price and stockQuantity values below are simple round-number
+ * PLACEHOLDERS for local testing only — NOT real retail prices or live stock.
+ * Update them to real shop values before going live.
+ */
 const productsToSeed = [
   {
-    name: 'Java Fern',
-    slug: 'java-fern',
-    description:
-      'A hardy low-light aquatic plant ideal for beginner aquariums. Java Fern attaches easily to driftwood and rocks, making it perfect for natural aquascapes with minimal maintenance.',
-    sku: 'RPP-PLANT-JAVA-FERN',
-    price: 249,
-    discountPrice: 199,
-    categorySlug: 'aquatic-plants',
+    name: 'Betta',
+    slug: 'betta',
+    description: 'Vibrant freshwater Betta fish suited for calm, planted aquariums.',
+    sku: 'RPP-FISH-BETTA',
+    price: 200, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1520301255226-bf5f144451c1?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Java fern style green aquatic plant in an aquarium',
+        url: '/rppProducts/fish/betta.jpg',
+        altText: 'Betta freshwater aquarium fish',
       },
     ],
-    stockQuantity: 25,
+    stockQuantity: 10, // PLACEHOLDER stock
     isActive: true,
     isFeatured: true,
   },
   {
-    name: 'Anubias Nana',
-    slug: 'anubias-nana',
-    description:
-      'Compact Anubias Nana with broad green leaves suited for foreground and midground placement. Thrives in low to medium light and is a great choice for shrimp and community tanks.',
-    sku: 'RPP-PLANT-ANUBIAS-NANA',
-    price: 349,
+    name: 'Gold Fish',
+    slug: 'gold-fish',
+    description: 'Classic freshwater Gold Fish with bright coloration for home aquariums.',
+    sku: 'RPP-FISH-GOLD-FISH',
+    price: 100, // PLACEHOLDER price
     discountPrice: null,
-    categorySlug: 'aquatic-plants',
+    categorySlug: 'fish',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1535591273668-578e31182c4f?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Lush green aquarium plants in clear water',
+        url: '/rppProducts/fish/gold%20fish.webp',
+        altText: 'Gold Fish swimming in an aquarium',
       },
     ],
-    stockQuantity: 18,
+    stockQuantity: 20, // PLACEHOLDER stock
     isActive: true,
     isFeatured: false,
   },
   {
-    name: 'Amazon Sword Plant',
-    slug: 'amazon-sword-plant',
-    description:
-      'A classic background aquarium plant with vibrant green leaves. Amazon Sword creates a bold focal point and provides shelter for fish in freshwater planted tanks.',
+    name: 'Guppy',
+    slug: 'guppy',
+    description: 'Colorful, active freshwater Guppy fish ideal for community aquariums.',
+    sku: 'RPP-FISH-GUPPY',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/guppy.webp',
+        altText: 'Guppy freshwater aquarium fish',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Molly',
+    slug: 'molly',
+    description: 'Hardy, peaceful freshwater Molly fish well suited for beginner and community tanks.',
+    sku: 'RPP-FISH-MOLLY',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/molly.webp',
+        altText: 'Molly freshwater aquarium fish',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Amazon Sword',
+    slug: 'amazon-sword',
+    description: 'Lush green Amazon Sword aquarium plant ideal for background aquascaping.',
     sku: 'RPP-PLANT-AMAZON-SWORD',
-    price: 299,
-    discountPrice: 249,
-    categorySlug: 'aquatic-plants',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1513039464749-94912b3841ce?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Freshwater aquarium with tall green plants',
-      },
-    ],
-    stockQuantity: 0,
-    isActive: true,
-    isFeatured: false,
-  },
-  {
-    name: 'Premium Tropical Flakes',
-    slug: 'premium-tropical-flakes',
-    description:
-      'Balanced daily flake food for tropical community fish. Formulated for easy digestion, vibrant color support, and clean feeding with minimal waste.',
-    sku: 'RPP-FOOD-TROPICAL-FLAKES',
-    price: 199,
+    price: 200, // PLACEHOLDER price
     discountPrice: null,
-    categorySlug: 'fish-food-nutrition',
+    categorySlug: 'plants',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Tropical fish feeding in a community aquarium',
+        url: '/rppProducts/plants/amazon%20sward.jpg',
+        altText: 'Amazon Sword green freshwater aquarium plant',
       },
     ],
-    stockQuantity: 40,
+    stockQuantity: 15, // PLACEHOLDER stock
     isActive: true,
     isFeatured: true,
   },
   {
-    name: 'Shrimp Protein Pellets',
-    slug: 'shrimp-protein-pellets',
-    description:
-      'Slow-sinking protein pellets designed for freshwater shrimp and bottom feeders. Supports healthy growth and molting while keeping water clearer when fed as directed.',
-    sku: 'RPP-FOOD-SHRIMP-PELLETS',
-    price: 329,
-    discountPrice: 279,
-    categorySlug: 'fish-food-nutrition',
+    name: 'Lily',
+    slug: 'lily',
+    description: 'Broad-leafed freshwater aquarium Lily plant that adds natural height and shade.',
+    sku: 'RPP-PLANT-LILY',
+    price: 200, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1544551763-77ef2d0cfc6c?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquatic life in a planted freshwater tank',
+        url: '/rppProducts/plants/lily.webp',
+        altText: 'Lily freshwater aquarium plant',
       },
     ],
-    stockQuantity: 12,
+    stockQuantity: 15, // PLACEHOLDER stock
     isActive: true,
     isFeatured: false,
   },
   {
-    name: 'Aquascaping Curved Scissors',
-    slug: 'aquascaping-curved-scissors',
-    description:
-      'Stainless steel curved scissors for precise trimming of foreground and carpet plants. The ergonomic design helps maintain clean aquascape lines with better control.',
-    sku: 'RPP-TOOL-CURVED-SCISSORS',
-    price: 799,
-    discountPrice: 699,
-    categorySlug: 'aquascaping-tools',
+    name: 'Moss',
+    slug: 'moss',
+    description: 'Versatile freshwater aquarium Moss for attaching to driftwood, rocks, and shrimp tanks.',
+    sku: 'RPP-PLANT-MOSS',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquascaped aquarium with plants and hardscape',
+        url: '/rppProducts/plants/moss.avif',
+        altText: 'Freshwater aquarium Moss',
       },
     ],
-    stockQuantity: 9,
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Tetra Bites',
+    slug: 'tetra-bites',
+    description: 'Nutrient-rich daily fish food granules formulated for tropical freshwater fish.',
+    sku: 'RPP-FOOD-TETRA-BITES',
+    price: 250, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish-food',
+    images: [
+      {
+        url: '/rppProducts/fish-food/tetra%20bites.jpg',
+        altText: 'Tetra Bites aquarium fish food',
+      },
+    ],
+    stockQuantity: 25, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Taiyo',
+    slug: 'taiyo',
+    description: 'Balanced everyday aquarium fish food pellets supporting healthy growth and color.',
+    sku: 'RPP-FOOD-TAIYO',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish-food',
+    images: [
+      {
+        url: '/rppProducts/fish-food/taiyo.jpg',
+        altText: 'Taiyo aquarium fish food',
+      },
+    ],
+    stockQuantity: 25, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Filter',
+    slug: 'filter',
+    description: 'Reliable freshwater aquarium filter to keep water clear, oxygenated, and healthy.',
+    sku: 'RPP-ACC-FILTER',
+    price: 500, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'accessories',
+    images: [
+      {
+        url: '/rppProducts/accessories/filter.jpg',
+        altText: 'Aquarium filter accessory',
+      },
+    ],
+    stockQuantity: 10, // PLACEHOLDER stock
     isActive: true,
     isFeatured: true,
   },
   {
-    name: 'Aquatic Planting Tweezers',
-    slug: 'aquatic-planting-tweezers',
-    description:
-      'Straight stainless steel tweezers for planting delicate stems and small aquatic plants. Provides a firm grip for accurate placement in substrate during aquascaping.',
-    sku: 'RPP-TOOL-PLANTING-TWEEZERS',
-    price: 549,
+    name: 'Air Motor',
+    slug: 'air-motor',
+    description: 'Quiet aquarium air motor for steady aeration and water surface circulation.',
+    sku: 'RPP-ACC-AIR-MOTOR',
+    price: 400, // PLACEHOLDER price
     discountPrice: null,
-    categorySlug: 'aquascaping-tools',
+    categorySlug: 'accessories',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1520301255226-bf5f144451c1?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquatic plants arranged in a freshwater aquarium',
+        url: '/rppProducts/accessories/air%20motor.jpg',
+        altText: 'Aquarium air motor pump',
       },
     ],
-    stockQuantity: 0,
+    stockQuantity: 10, // PLACEHOLDER stock
     isActive: true,
     isFeatured: false,
   },
   {
-    name: 'Nano Sponge Filter',
-    slug: 'nano-sponge-filter',
-    description:
-      'Gentle sponge filter suitable for nano and shrimp tanks. Provides biological filtration and safe water movement for fry, shrimp, and small freshwater fish.',
-    sku: 'RPP-EQ-NANO-SPONGE-FILTER',
-    price: 649,
-    discountPrice: 599,
-    categorySlug: 'tanks-equipment',
-    images: [
-      {
-        url: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Aquarium tank equipment and clear water setup',
-      },
-    ],
-    stockQuantity: 15,
-    isActive: true,
-    isFeatured: false,
-  },
-  {
-    name: 'Adjustable Aquarium Heater 100W',
-    slug: 'adjustable-aquarium-heater-100w',
-    description:
-      'Reliable 100W submersible aquarium heater for stable tropical water temperatures. Includes adjustable temperature control for freshwater tanks up to medium size.',
-    sku: 'RPP-EQ-HEATER-100W',
-    price: 1499,
+    name: 'Red Shrimp',
+    slug: 'red-shrimp',
+    description: 'Bright freshwater Red Shrimp ideal for planted aquariums and nano tanks.',
+    sku: 'RPP-SHRIMP-RED',
+    price: 150, // PLACEHOLDER price
     discountPrice: null,
-    categorySlug: 'tanks-equipment',
+    categorySlug: 'shrimps',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1520990269081-cf4d0c2d8f51?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Fish swimming in a warm tropical aquarium',
+        url: '/rppProducts/Shrimps/redshrimp.jpg',
+        altText: 'Red Shrimp in a planted aquarium',
       },
     ],
-    stockQuantity: 7,
+    stockQuantity: 20, // PLACEHOLDER stock
     isActive: true,
     isFeatured: true,
   },
   {
-    name: 'LED Aquarium Light Bar',
-    slug: 'led-aquarium-light-bar',
-    description:
-      'Energy-efficient LED light bar designed to enhance plant growth and fish colors. Provides bright, even illumination for freshwater planted aquarium displays.',
-    sku: 'RPP-EQ-LED-LIGHT-BAR',
-    price: 2299,
-    discountPrice: 1999,
-    categorySlug: 'tanks-equipment',
+    name: 'Cardinal Shrimp',
+    slug: 'cardinal-shrimp',
+    description: 'Distinctive ornamental Cardinal Shrimp suited for dedicated freshwater shrimp setups.',
+    sku: 'RPP-SHRIMP-CARDINAL',
+    price: 300, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'shrimps',
     images: [
       {
-        url: 'https://images.unsplash.com/photo-1513039464749-94912b3841ce?auto=format&fit=crop&w=1200&q=80',
-        altText: 'Planted aquarium illuminated with bright lighting',
+        url: '/rppProducts/Shrimps/cardinal%20shrimp.webp',
+        altText: 'Cardinal Shrimp freshwater aquarium shrimp',
       },
     ],
-    stockQuantity: 4,
+    stockQuantity: 10, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Cardinia Shrimp',
+    slug: 'cardinia-shrimp',
+    description: 'Ornamental freshwater Cardinia Shrimp popular for peaceful planted aquascapes.',
+    sku: 'RPP-SHRIMP-CARDINIA',
+    price: 250, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'shrimps',
+    images: [
+      {
+        url: '/rppProducts/Shrimps/cardinia%20shrimp.jpg',
+        altText: 'Cardinia Shrimp in a freshwater aquarium',
+      },
+    ],
+    stockQuantity: 15, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Zebra Snail',
+    slug: 'zebra-snail',
+    description: 'Striped freshwater Zebra Snail that helps keep aquarium glass and decor clean.',
+    sku: 'RPP-SNAIL-ZEBRA',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'snails',
+    images: [
+      {
+        url: '/rppProducts/Shrimps/Snail/zebra%20snail.jpg',
+        altText: 'Zebra Snail in a freshwater aquarium',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Apple Snail',
+    slug: 'apple-snail',
+    description: 'Peaceful freshwater Apple Snail well suited as a tank clean-up companion.',
+    sku: 'RPP-SNAIL-APPLE',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'snails',
+    images: [
+      {
+        url: '/rppProducts/Shrimps/Snail/apple%20snail.jpg',
+        altText: 'Apple Snail in a freshwater aquarium',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
     isActive: true,
     isFeatured: false,
   },

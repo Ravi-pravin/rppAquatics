@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
+import {
+  IMAGE_URL_ERROR_MESSAGE,
+  isValidImageUrlOrPath,
+} from '../../utils/imageUrlValidation.js';
 
 const objectIdSchema = z
   .string()
@@ -20,8 +24,8 @@ const imageSchema = z
     url: z
       .string()
       .trim()
-      .url('Image URL must be a valid URL')
-      .max(2048, 'Image URL must be at most 2048 characters'),
+      .max(2048, 'Image URL must be at most 2048 characters')
+      .refine(isValidImageUrlOrPath, IMAGE_URL_ERROR_MESSAGE),
     altText: z
       .string()
       .trim()

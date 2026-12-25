@@ -2,7 +2,7 @@ import ApiError from '../../utils/ApiError.js';
 import { minorUnitsToNumber, toMinorUnits } from '../../utils/money.js';
 import mongoose from 'mongoose';
 import Category from '../categories/category.model.js';
-import Order from '../orders/order.model.js';
+import Order, { ACTIVE_ORDERS_FILTER } from '../orders/order.model.js';
 import Product from './product.model.js';
 
 const CREATE_FIELDS = [
@@ -381,13 +381,13 @@ export const deleteProduct = async (id) => {
   try {
     await session.withTransaction(
       async () => {
-        const hasActiveReservation = await Order.exists({
+        const hasActiveOrder = await Order.exists({
           'items.product': id,
-          inventoryReservationStatus: 'reserved',
+          ...ACTIVE_ORDERS_FILTER,
         }).session(session);
 
-        if (hasActiveReservation) {
-          throw new ApiError(409, 'Product cannot be deleted while inventory reservations are active');
+        if (hasActiveOrder) {
+          throw new ApiError(409, 'Product cannot be deleted while active orders reference it');
         }
 
         product = await Product.findOneAndDelete({ _id: id }, { session });

@@ -12,7 +12,4 @@ Object.assign(process.env, {
   JWT_EXPIRES_IN: '1h',
   COOKIE_SAME_SITE: 'lax',
   COOKIE_SECURE: 'false',
-  RAZORPAY_KEY_ID: 'rzp_test_paymentKey123',
-  RAZORPAY_KEY_SECRET: 'payments-test-provider-secret',
-  RAZORPAY_WEBHOOK_SECRET: 'payments-test-webhook-secret',
 });

@@ -5,7 +5,7 @@ import { useCart } from '../hooks/useCart.js';
 import { useAuth } from '../hooks/useAuth.js';
 
 export default function AddToCartButton({ product }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { addItem, isLoading: isCartLoading, isMutating } = useCart();
   const location = useLocation();
   const [message, setMessage] = useState('');
@@ -34,6 +34,10 @@ export default function AddToCartButton({ product }) {
         Log in to add
       </Link>
     );
+  }
+
+  if (user?.role === 'admin') {
+    return null;
   }
 
   return (

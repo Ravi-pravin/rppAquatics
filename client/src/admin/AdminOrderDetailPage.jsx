@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getOrder, requestOrderRefund, updateOrderFulfillment } from '../api/adminApi.js';
+import { getOrder, updateOrderStatus } from '../api/adminApi.js';
 import { getApiErrorMessage } from '../api/errors.js';
 import FormMessage from '../components/FormMessage.jsx';
 import { formatDate } from '../utils/formatDate.js';
-import { formatMinorCurrency, getNextFulfillmentStatus } from '../utils/orderUtils.js';
-import { createIdempotencyKey } from '../utils/razorpayCheckout.js';
+import {
+  canCancelOrder,
+  formatMinorCurrency,
+  formatOrderStatus,
+  getNextOrderStatus,
+} from '../utils/orderUtils.js';
 import './adminOrders.css';
 
 export default function AdminOrderDetailPage() {
@@ -15,9 +19,6 @@ export default function AdminOrderDetailPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [refundAmount, setRefundAmount] = useState('');
-  const [refundReason, setRefundReason] = useState('');
-  const [isRefunding, setIsRefunding] = useState(false);
   const requestId = useRef(0);
 
   const loadOrder = useCallback(async () => {
@@ -44,60 +45,29 @@ export default function AdminOrderDetailPage() {
     };
   }, [loadOrder]);
 
-  const advanceFulfillment = async () => {
-    const nextStatus = getNextFulfillmentStatus(order?.fulfillmentStatus);
-    if (!nextStatus || isSaving) return;
+  const applyStatusUpdate = async (targetStatus) => {
+    if (!order || !targetStatus || isSaving) return;
+    if (
+      targetStatus === 'cancelled' &&
+      !window.confirm(`Cancel order ${order.orderNumber} and restore its stock?`)
+    ) {
+      return;
+    }
+
     setIsSaving(true);
     setError('');
     setNotice('');
     try {
-      setOrder(await updateOrderFulfillment(order.id, nextStatus));
-      setNotice(`Fulfillment updated to ${nextStatus.replaceAll('_', ' ')}.`);
+      setOrder(await updateOrderStatus(order.id, targetStatus));
+      setNotice(
+        targetStatus === 'cancelled'
+          ? 'Order cancelled and inventory restored.'
+          : `Order status updated to ${formatOrderStatus(targetStatus)}.`
+      );
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Unable to update fulfillment.'));
+      setError(getApiErrorMessage(requestError, 'Unable to update order status.'));
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const submitRefund = async (event) => {
-    event.preventDefault();
-    if (!order || isRefunding) return;
-    const normalizedAmount = refundAmount.trim();
-    if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(normalizedAmount)) {
-      setError('Enter a refund amount in rupees with no more than two decimal places.');
-      return;
-    }
-    const [rupees, paise = ''] = normalizedAmount.split('.');
-    const amountMinorBigInt = BigInt(rupees) * 100n + BigInt(paise.padEnd(2, '0'));
-    if (amountMinorBigInt <= 0n || amountMinorBigInt > BigInt(Number.MAX_SAFE_INTEGER)) {
-      setError('Refund amount is outside the supported range.');
-      return;
-    }
-
-    setIsRefunding(true);
-    setError('');
-    setNotice('');
-    try {
-      const result = await requestOrderRefund(order.id, {
-        amountMinor: Number(amountMinorBigInt),
-        idempotencyKey: createIdempotencyKey(),
-        reason: refundReason.trim(),
-      });
-      if (result?.order) setOrder(result.order);
-      setNotice(
-        result?.refund?.status === 'pending'
-          ? 'Refund submitted. Payment status will update after Razorpay confirms it.'
-          : `Refund request status: ${result?.refund?.status || 'unknown'}.`
-      );
-      if (result?.refund?.status === 'pending') {
-        setRefundAmount('');
-        setRefundReason('');
-      }
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Unable to submit the refund request.'));
-    } finally {
-      setIsRefunding(false);
     }
   };
 
@@ -111,7 +81,9 @@ export default function AdminOrderDetailPage() {
     );
   }
 
-  const nextStatus = getNextFulfillmentStatus(order.fulfillmentStatus);
+  const nextStatus = getNextOrderStatus(order.status);
+  const cancellable = canCancelOrder(order.status);
+
   return (
     <div>
       <div className="admin-page-heading">
@@ -127,96 +99,35 @@ export default function AdminOrderDetailPage() {
       <FormMessage message={notice} tone="success" />
       <div className="admin-order-detail-grid">
         <section className="admin-panel">
-          <h3>Order and payment</h3>
-          {order.paymentReconciliationRequired ? (
-            <FormMessage
-              message="A provider payment needs manual reconciliation. Payment status cannot be changed manually."
-              tone="error"
-            />
-          ) : null}
+          <h3>Order status</h3>
           <dl className="admin-order-data">
-            <dt>Payment status</dt><dd>{order.paymentStatus}</dd>
-            <dt>Fulfillment status</dt><dd>{order.fulfillmentStatus.replaceAll('_', ' ')}</dd>
+            <dt>Current status</dt><dd>{formatOrderStatus(order.status)}</dd>
             <dt>Total</dt><dd>{formatMinorCurrency(order.totalMinor)}</dd>
             <dt>Subtotal</dt><dd>{formatMinorCurrency(order.subtotalMinor)}</dd>
             <dt>Shipping / tax</dt><dd>{formatMinorCurrency(order.shippingMinor)} / {formatMinorCurrency(order.taxMinor)}</dd>
           </dl>
-          {order.paymentIssues?.length ? (
-            <ul aria-label="Payment reconciliation events">
-              {order.paymentIssues.map((issue, index) => (
-                <li key={`${issue.status}-${issue.createdAt}-${index}`}>
-                  {issue.status}: {issue.issue}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {nextStatus && ['paid', 'partially_refunded'].includes(order.paymentStatus) ? (
-            <button className="button button-primary" type="button" onClick={advanceFulfillment} disabled={isSaving}>
-              {isSaving ? 'Updating...' : `Mark as ${nextStatus.replaceAll('_', ' ')}`}
-            </button>
-          ) : null}
-        </section>
-
-        <section className="admin-panel">
-          <h3>Refunds</h3>
-          {order.refundReconciliationRequired ? (
-            <FormMessage
-              message="A refund needs provider reconciliation. New refund requests are disabled until its status is reviewed."
-              tone="error"
-            />
-          ) : null}
-          {order.refunds?.length ? (
-            <ul aria-label="Refund history">
-              {order.refunds.map((refund) => (
-                <li key={refund.id}>
-                  {formatMinorCurrency(refund.amountMinor)} · {refund.status}
-                  {refund.reason ? ` · ${refund.reason}` : ''}
-                  {refund.requestedBy?.name ? ` · requested by ${refund.requestedBy.name}` : ''}
-                  {refund.failureCode ? ` · ${refund.failureCode}` : ''}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="muted">No refund requests.</p>}
-          {order.refundBalance ? (
-            <p className="muted">
-              Remaining refundable: {formatMinorCurrency(order.refundBalance.refundableAmountMinor)}
-              {order.refundBalance.pendingRefundAmountMinor > 0
-                ? ` (${formatMinorCurrency(order.refundBalance.pendingRefundAmountMinor)} pending)`
-                : ''}
-            </p>
-          ) : null}
-          {['paid', 'partially_refunded'].includes(order.paymentStatus) &&
-          !order.paymentReconciliationRequired &&
-          !order.refundReconciliationRequired &&
-          order.refundBalance?.refundableAmountMinor > 0 ? (
-            <form className="checkout-form" onSubmit={submitRefund}>
-              <label>
-                Refund amount (INR)
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={refundAmount}
-                  onChange={(event) => setRefundAmount(event.target.value)}
-                  placeholder="0.00"
-                  maxLength={15}
-                  required
-                />
-              </label>
-              <label>
-                Reason (optional)
-                <input
-                  type="text"
-                  value={refundReason}
-                  onChange={(event) => setRefundReason(event.target.value)}
-                  maxLength={200}
-                />
-              </label>
-              <button className="button button-secondary" type="submit" disabled={isRefunding}>
-                {isRefunding ? 'Submitting refund...' : 'Request refund'}
+          <div className="admin-form-actions">
+            {nextStatus ? (
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={() => applyStatusUpdate(nextStatus)}
+                disabled={isSaving}
+              >
+                {isSaving ? 'Updating...' : `Mark as ${nextStatus}`}
               </button>
-              <p className="muted">Refund requests are sent to Razorpay. The order status changes only after a verified provider event.</p>
-            </form>
-          ) : null}
+            ) : null}
+            {cancellable ? (
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => applyStatusUpdate('cancelled')}
+                disabled={isSaving}
+              >
+                Cancel order
+              </button>
+            ) : null}
+          </div>
         </section>
 
         <section className="admin-panel">
@@ -255,17 +166,17 @@ export default function AdminOrderDetailPage() {
         </section>
 
         <section className="admin-panel">
-          <h3>Fulfillment history</h3>
-          {order.fulfillmentHistory?.length ? (
+          <h3>Status history</h3>
+          {order.statusHistory?.length ? (
             <ol>
-              {order.fulfillmentHistory.map((entry, index) => (
+              {order.statusHistory.map((entry, index) => (
                 <li key={`${entry.toStatus}-${entry.changedAt}-${index}`}>
-                  {entry.fromStatus.replaceAll('_', ' ')} → {entry.toStatus.replaceAll('_', ' ')}
+                  {formatOrderStatus(entry.fromStatus)} → {formatOrderStatus(entry.toStatus)}
                   {' '}· {entry.actor?.name || 'System'} · {formatDate(entry.changedAt)}
                 </li>
               ))}
             </ol>
-          ) : <p className="muted">No fulfillment changes recorded.</p>}
+          ) : <p className="muted">No status changes recorded.</p>}
         </section>
       </div>
     </div>

@@ -2,24 +2,18 @@
 import env from './config/env.js';
 import { connectToDatabase, disconnectFromDatabase } from './config/db.js';
 import { redactSensitiveData } from './utils/redact.js';
-import { releaseExpiredReservationsBatch } from './modules/orders/order.service.js';
-import { createReservationExpiryScheduler } from './modules/orders/reservationExpiryScheduler.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 const FORCE_EXIT_DELAY_MS = 1000;
 
 let server;
 let isShuttingDown = false;
-const reservationExpiryScheduler = createReservationExpiryScheduler({
-  runBatch: releaseExpiredReservationsBatch,
-});
 
 const safeErrorMessage = (error) =>
   redactSensitiveData(error?.message || String(error), [
     env.mongodbUri,
     env.jwtSecret,
-    env.razorpayKeySecret,
-    env.razorpayWebhookSecret,
+    env.proxySharedSecret,
   ]);
 
 const closeHttpServer = () =>
@@ -56,7 +50,6 @@ const shutdown = async (reason, exitCode = 0) => {
   }, SHUTDOWN_TIMEOUT_MS);
 
   try {
-    await reservationExpiryScheduler.stop();
     await closeHttpServer();
     console.log('HTTP server closed.');
     await disconnectFromDatabase();
@@ -81,7 +74,6 @@ const shutdown = async (reason, exitCode = 0) => {
 const startServer = async () => {
   try {
     await connectToDatabase();
-    reservationExpiryScheduler.start();
 
     server = app.listen(env.port, () => {
       console.log(`RPP Aquatics API listening on port ${env.port} (${env.nodeEnv})`);
@@ -115,8 +107,7 @@ process.on('uncaughtException', (error) => {
     `Uncaught exception: ${redactSensitiveData(error?.stack || error?.message || String(error), [
       env.mongodbUri,
       env.jwtSecret,
-      env.razorpayKeySecret,
-      env.razorpayWebhookSecret,
+      env.proxySharedSecret,
     ])}`
   );
   void shutdown('uncaughtException', 1);

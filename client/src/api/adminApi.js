@@ -20,24 +20,6 @@ export const listCategories = async (params = {}) => {
   return response.data?.data ?? { categories: [], pagination: null };
 };
 
-export const listCustomers = async (params = {}) => {
-  const response = await apiClient.get('/admin/customers', { params: cleanParams(params) });
-  return response.data?.data ?? { customers: [], pagination: null };
-};
-
-export const getCustomer = async (customerId) => {
-  const response = await apiClient.get(`/admin/customers/${encodeURIComponent(customerId)}`);
-  return response.data?.data?.customer ?? null;
-};
-
-export const updateCustomerStatus = async (customerId, isActive) => {
-  const response = await apiClient.patch(
-    `/admin/customers/${encodeURIComponent(customerId)}/status`,
-    { isActive }
-  );
-  return response.data?.data?.customer ?? null;
-};
-
 export const listOrders = async (params = {}) => {
   const response = await apiClient.get('/admin/orders', { params: cleanParams(params) });
   return response.data?.data ?? { orders: [], pagination: null };
@@ -48,18 +30,20 @@ export const getOrder = async (orderId) => {
   return response.data?.data?.order ?? null;
 };
 
-export const updateOrderFulfillment = async (orderId, fulfillmentStatus) => {
+export const updateOrderStatus = async (orderId, status) => {
   const response = await apiClient.patch(
-    `/admin/orders/${encodeURIComponent(orderId)}/fulfillment`,
-    { fulfillmentStatus }
+    `/admin/orders/${encodeURIComponent(orderId)}/status`,
+    { status }
   );
   return response.data?.data?.order ?? null;
 };
 
-export const requestOrderRefund = async (orderId, refund) => {
-  const response = await apiClient.post(
-    `/admin/orders/${encodeURIComponent(orderId)}/refunds`,
-    refund
-  );
+export const listStockPurchases = async (params = {}) => {
+  const response = await apiClient.get('/admin/stock-purchases', { params: cleanParams(params) });
+  return response.data?.data ?? { stockPurchases: [], pagination: null };
+};
+
+export const createStockPurchase = async (payload) => {
+  const response = await apiClient.post('/admin/stock-purchases', payload);
   return response.data?.data ?? null;
 };

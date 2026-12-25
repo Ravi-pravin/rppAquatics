@@ -106,7 +106,12 @@ const createProduct = async (overrides = {}) =>
     ...overrides,
   });
 
-const createCart = async (user, items) => Cart.create({ user: user._id, items });
+const createCart = async (user, items) =>
+  Cart.findOneAndUpdate(
+    { user: user._id },
+    { $set: { items } },
+    { upsert: true, returnDocument: 'after' }
+  );
 
 const orderRequest = (user, body = checkout()) =>
   authedRequest('/api/v1/orders', { method: 'POST', user, body });
@@ -154,12 +159,11 @@ after(async () => {
   if (memoryReplicaSet) await memoryReplicaSet.stop();
 });
 
-describe('Orders API and inventory reservations', () => {
-  it('creates an order from current product records and leaves the cart intact', async () => {
+describe('Orders API', () => {
+  it('places a pending order, deducts stock, and clears the cart in one transaction', async () => {
     const user = await createUser({ name: 'Buyer', email: 'order-create@example.com' });
     const product = await createProduct({ price: 500, discountPrice: 400, stockQuantity: 5 });
     const cart = await createCart(user, [{ product: product._id, quantity: 2 }]);
-    const startedAt = Date.now();
 
     const response = await orderRequest(user);
 
@@ -178,28 +182,21 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(order.shippingMinor, 0);
     assert.equal(order.taxMinor, 0);
     assert.equal(order.totalMinor, 80000);
-    assert.equal(order.paymentStatus, 'pending');
-    assert.equal(order.fulfillmentStatus, 'awaiting_payment');
-    assert.ok(
-      new Date(order.reservationExpiresAt).getTime() >=
-        startedAt + 15 * 60 * 1000
-    );
-    assert.ok(
-      new Date(order.reservationExpiresAt).getTime() <=
-        Date.now() + 15 * 60 * 1000
-    );
+    assert.equal(order.status, 'pending');
+    assert.equal(order.paymentStatus, undefined);
+    assert.equal(order.fulfillmentStatus, undefined);
+    assert.equal(order.reservationExpiresAt, undefined);
 
     const updatedProduct = await Product.findById(product._id);
-    const unchangedCart = await Cart.findById(cart._id);
+    const updatedCart = await Cart.findById(cart._id);
     assert.equal(updatedProduct.stockQuantity, 3);
-    assert.equal(unchangedCart.items.length, 1);
-    assert.equal(unchangedCart.items[0].quantity, 2);
+    assert.equal(updatedCart.items.length, 0);
   });
 
-  it('rejects client-supplied prices and totals without reserving inventory', async () => {
+  it('rejects client-supplied prices, totals, and statuses without modifying stock or cart', async () => {
     const user = await createUser({ name: 'Buyer', email: 'order-tamper@example.com' });
     const product = await createProduct({ stockQuantity: 4 });
-    await createCart(user, [{ product: product._id, quantity: 1 }]);
+    const cart = await createCart(user, [{ product: product._id, quantity: 1 }]);
 
     const response = await orderRequest(
       user,
@@ -209,14 +206,14 @@ describe('Orders API and inventory reservations', () => {
         price: 0,
         items: [],
         userId: 'another-user',
-        paymentStatus: 'paid',
-        fulfillmentStatus: 'delivered',
+        status: 'delivered',
       })
     );
 
     assert.equal(response.status, 400);
     assert.equal(response.body.message, 'Validation failed');
-    assert.equal(await Product.findById(product._id).then((value) => value.stockQuantity), 4);
+    assert.equal((await Product.findById(product._id)).stockQuantity, 4);
+    assert.equal((await Cart.findById(cart._id)).items.length, 1);
     assert.equal(await Order.countDocuments({ user: user._id }), 0);
   });
 
@@ -251,13 +248,14 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(response.body.data.order.totalMinor, 995);
   });
 
-  it('rejects inactive and deleted products without creating an order', async () => {
+  it('rejects inactive and deleted products without creating an order or clearing the cart', async () => {
     const inactiveUser = await createUser({ name: 'Buyer', email: 'inactive-order@example.com' });
     const inactiveProduct = await createProduct({ isActive: false });
-    await createCart(inactiveUser, [{ product: inactiveProduct._id, quantity: 1 }]);
+    const inactiveCart = await createCart(inactiveUser, [{ product: inactiveProduct._id, quantity: 1 }]);
 
     const inactiveResponse = await orderRequest(inactiveUser);
     assert.equal(inactiveResponse.status, 409);
+    assert.equal((await Cart.findById(inactiveCart._id)).items.length, 1);
 
     const deletedUser = await createUser({ name: 'Buyer', email: 'deleted-order@example.com' });
     const deletedProduct = await createProduct();
@@ -269,11 +267,11 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(await Order.countDocuments({}), 0);
   });
 
-  it('rejects insufficient stock and rolls back earlier item reservations', async () => {
+  it('rejects insufficient stock and rolls back earlier stock deductions and cart clearing', async () => {
     const user = await createUser({ name: 'Buyer', email: 'order-rollback@example.com' });
     const firstProduct = await createProduct({ stockQuantity: 4 });
     const secondProduct = await createProduct({ stockQuantity: 0 });
-    await createCart(user, [
+    const cart = await createCart(user, [
       { product: firstProduct._id, quantity: 2 },
       { product: secondProduct._id, quantity: 1 },
     ]);
@@ -283,10 +281,11 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(response.status, 409);
     assert.equal((await Product.findById(firstProduct._id)).stockQuantity, 4);
     assert.equal((await Product.findById(secondProduct._id)).stockQuantity, 0);
+    assert.equal((await Cart.findById(cart._id)).items.length, 2);
     assert.equal(await Order.countDocuments({ user: user._id }), 0);
   });
 
-  it('allows only one concurrent checkout to reserve the last unit', async () => {
+  it('allows only one concurrent checkout to purchase the last unit', async () => {
     const userA = await createUser({ name: 'Buyer A', email: 'order-race-a@example.com' });
     const userB = await createUser({ name: 'Buyer B', email: 'order-race-b@example.com' });
     const product = await createProduct({ stockQuantity: 1 });
@@ -303,7 +302,7 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(await Order.countDocuments({ 'items.product': product._id }), 1);
   });
 
-  it('rejects a stale admin stock edit after checkout reserved inventory', async () => {
+  it('rejects a stale admin stock edit after checkout deducted inventory', async () => {
     const admin = await createUser({
       name: 'Admin',
       email: 'order-stale-stock-admin@example.com',
@@ -325,60 +324,6 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(staleStockEdit.status, 409);
     assert.match(staleStockEdit.body.message, /stock changed/i);
     assert.equal((await Product.findById(product._id)).stockQuantity, 8);
-  });
-
-  it('keeps checkout and an admin stock edit consistent when they race', async () => {
-    const admin = await createUser({
-      name: 'Admin',
-      email: 'order-racing-stock-admin@example.com',
-      role: 'admin',
-    });
-    const buyer = await createUser({ name: 'Buyer', email: 'order-racing-stock-buyer@example.com' });
-    const product = await createProduct({ stockQuantity: 5 });
-    await createCart(buyer, [{ product: product._id, quantity: 1 }]);
-
-    const originalUpdateOne = Product.updateOne;
-    let checkoutUpdateStarted;
-    const checkoutUpdateStartedPromise = new Promise((resolve) => {
-      checkoutUpdateStarted = resolve;
-    });
-    let allowCheckoutUpdate;
-    const allowCheckoutUpdatePromise = new Promise((resolve) => {
-      allowCheckoutUpdate = resolve;
-    });
-    let intercepted = false;
-
-    Product.updateOne = function (filter, update, options) {
-      if (options?.session && !intercepted) {
-        intercepted = true;
-        checkoutUpdateStarted();
-        return allowCheckoutUpdatePromise.then(() =>
-          originalUpdateOne.call(this, filter, update, options)
-        );
-      }
-      return originalUpdateOne.call(this, filter, update, options);
-    };
-
-    let checkoutPromise;
-    try {
-      checkoutPromise = orderRequest(buyer);
-      await checkoutUpdateStartedPromise;
-
-      const stockEdit = await authedRequest(`/api/v1/products/${product._id}`, {
-        method: 'PATCH',
-        user: admin,
-        body: { stockQuantity: 8, expectedStockQuantity: 5 },
-      });
-      assert.equal(stockEdit.status, 200);
-      allowCheckoutUpdate();
-
-      const checkoutResponse = await checkoutPromise;
-      assert.equal(checkoutResponse.status, 201);
-      assert.equal((await Product.findById(product._id)).stockQuantity, 7);
-    } finally {
-      allowCheckoutUpdate();
-      Product.updateOne = originalUpdateOne;
-    }
   });
 
   it('returns an existing order for a matching idempotency key and rejects changed requests', async () => {
@@ -428,51 +373,17 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(await Order.countDocuments({ user: user._id }), 1);
   });
 
-  it('releases expired inventory exactly once and leaves unexpired reservations alone', async () => {
-    const user = await createUser({ name: 'Buyer', email: 'order-release@example.com' });
-    const product = await createProduct({ stockQuantity: 3 });
-    await createCart(user, [{ product: product._id, quantity: 2 }]);
-    const response = await orderRequest(user);
-    const orderId = response.body.data.order.id;
-    const { releaseExpiredReservation } = await import('../src/modules/orders/order.service.js');
-
-    const early = await releaseExpiredReservation(orderId, new Date());
-    assert.equal(early.released, false);
-    assert.equal(early.reason, 'not_expired');
-    assert.equal((await Product.findById(product._id)).stockQuantity, 1);
-
-    const expirationTime = new Date(Date.now() + 16 * 60 * 1000);
-    const releaseResults = await Promise.all([
-      releaseExpiredReservation(orderId, expirationTime),
-      releaseExpiredReservation(orderId, expirationTime),
-    ]);
-
-    assert.deepEqual(
-      releaseResults.map((result) => result.released).sort(),
-      [false, true]
-    );
-    const released = releaseResults.find((result) => result.released);
-    assert.equal(released.order.paymentStatus, 'expired');
-    assert.equal(released.order.fulfillmentStatus, 'cancelled');
-    assert.equal((await Product.findById(product._id)).stockQuantity, 3);
-    assert.equal(
-      (await Order.findById(orderId)).inventoryReservationStatus,
-      'released'
-    );
-  });
-
-  it('rejects product deletion while an inventory reservation is active without changing records', async () => {
+  it('rejects product deletion while an active order references it', async () => {
     const admin = await createUser({
       name: 'Admin',
-      email: 'reservation-delete-admin@example.com',
+      email: 'active-order-delete-admin@example.com',
       role: 'admin',
     });
-    const buyer = await createUser({ name: 'Buyer', email: 'reservation-delete-buyer@example.com' });
+    const buyer = await createUser({ name: 'Buyer', email: 'active-order-delete-buyer@example.com' });
     const product = await createProduct({ stockQuantity: 4 });
     await createCart(buyer, [{ product: product._id, quantity: 2 }]);
     const orderResponse = await orderRequest(buyer);
     const orderId = orderResponse.body.data.order.id;
-    const stockBeforeDelete = (await Product.findById(product._id)).stockQuantity;
 
     const deletion = await authedRequest(`/api/v1/products/${product._id}`, {
       method: 'DELETE',
@@ -480,29 +391,28 @@ describe('Orders API and inventory reservations', () => {
     });
 
     assert.equal(deletion.status, 409);
-    assert.match(deletion.body.message, /reservations are active/i);
-    assert.equal((await Product.findById(product._id)).stockQuantity, stockBeforeDelete);
-    assert.equal((await Order.findById(orderId)).inventoryReservationStatus, 'reserved');
-    assert.equal(await Order.countDocuments({ _id: orderId }), 1);
+    assert.match(deletion.body.message, /active orders/i);
+    assert.equal((await Product.findById(product._id)).stockQuantity, 2);
+    assert.equal((await Order.findById(orderId)).status, 'pending');
   });
 
-  it('allows product deletion when its reservations are released or committed', async () => {
+  it('allows product deletion once referencing orders are delivered or cancelled', async () => {
     const admin = await createUser({
       name: 'Admin',
-      email: 'reservation-history-admin@example.com',
+      email: 'terminal-order-delete-admin@example.com',
       role: 'admin',
     });
 
     for (const [status, email] of [
-      ['released', 'reservation-released@example.com'],
-      ['committed', 'reservation-committed@example.com'],
+      ['delivered', 'order-delivered-delete@example.com'],
+      ['cancelled', 'order-cancelled-delete@example.com'],
     ]) {
       const buyer = await createUser({ name: 'Buyer', email });
       const product = await createProduct();
       await createCart(buyer, [{ product: product._id, quantity: 1 }]);
       const orderResponse = await orderRequest(buyer);
       const orderId = orderResponse.body.data.order.id;
-      await Order.updateOne({ _id: orderId }, { $set: { inventoryReservationStatus: status } });
+      await Order.updateOne({ _id: orderId }, { $set: { status } });
 
       const deletion = await authedRequest(`/api/v1/products/${product._id}`, {
         method: 'DELETE',
@@ -511,377 +421,14 @@ describe('Orders API and inventory reservations', () => {
 
       assert.equal(deletion.status, 200);
       assert.equal(await Product.exists({ _id: product._id }), null);
-      assert.equal((await Order.findById(orderId)).inventoryReservationStatus, status);
     }
-  });
-
-  it('keeps checkout and product deletion consistent when their transactions race', async () => {
-    const admin = await createUser({
-      name: 'Admin',
-      email: 'reservation-checkout-delete-admin@example.com',
-      role: 'admin',
-    });
-    const buyer = await createUser({
-      name: 'Buyer',
-      email: 'reservation-checkout-delete-buyer@example.com',
-    });
-    const product = await createProduct({ stockQuantity: 5 });
-    await createCart(buyer, [{ product: product._id, quantity: 1 }]);
-
-    const originalUpdateOne = Product.updateOne;
-    const originalFindOneAndDelete = Product.findOneAndDelete;
-    let checkoutWriteStarted;
-    const checkoutWriteStartedPromise = new Promise((resolve) => {
-      checkoutWriteStarted = resolve;
-    });
-    let deletionWriteStarted;
-    const deletionWriteStartedPromise = new Promise((resolve) => {
-      deletionWriteStarted = resolve;
-    });
-    let allowCheckoutWrite;
-    const allowCheckoutWritePromise = new Promise((resolve) => {
-      allowCheckoutWrite = resolve;
-    });
-    let allowDeletionWrite;
-    const allowDeletionWritePromise = new Promise((resolve) => {
-      allowDeletionWrite = resolve;
-    });
-    let checkoutIntercepted = false;
-    let deletionIntercepted = false;
-
-    Product.updateOne = function (filter, update, options) {
-      if (
-        options?.session &&
-        update?.$inc?.stockQuantity < 0 &&
-        !checkoutIntercepted
-      ) {
-        checkoutIntercepted = true;
-        checkoutWriteStarted();
-        return allowCheckoutWritePromise.then(() =>
-          originalUpdateOne.call(this, filter, update, options)
-        );
-      }
-      return originalUpdateOne.call(this, filter, update, options);
-    };
-    Product.findOneAndDelete = function (filter, options) {
-      if (options?.session && !deletionIntercepted) {
-        deletionIntercepted = true;
-        deletionWriteStarted();
-        return allowDeletionWritePromise.then(() =>
-          originalFindOneAndDelete.call(this, filter, options)
-        );
-      }
-      return originalFindOneAndDelete.call(this, filter, options);
-    };
-
-    let checkoutPromise;
-    let deletionPromise;
-    try {
-      checkoutPromise = orderRequest(buyer);
-      await checkoutWriteStartedPromise;
-      deletionPromise = authedRequest(`/api/v1/products/${product._id}`, {
-        method: 'DELETE',
-        user: admin,
-      });
-      await deletionWriteStartedPromise;
-
-      allowCheckoutWrite();
-      allowDeletionWrite();
-      const [checkoutResponse, deletionResponse] = await Promise.all([
-        checkoutPromise,
-        deletionPromise,
-      ]);
-
-      assert.ok([201, 409].includes(checkoutResponse.status));
-      assert.ok([200, 409].includes(deletionResponse.status));
-
-      const storedProduct = await Product.findById(product._id);
-      const referencingOrders = await Order.find({ 'items.product': product._id });
-      const activeOrders = referencingOrders.filter(
-        (order) => order.inventoryReservationStatus === 'reserved'
-      );
-
-      if (storedProduct) {
-        assert.equal(deletionResponse.status, 409);
-        assert.equal(checkoutResponse.status, 201);
-        assert.equal(storedProduct.stockQuantity, 4);
-        assert.equal(activeOrders.length, 1);
-      } else {
-        assert.equal(deletionResponse.status, 200);
-        assert.equal(checkoutResponse.status, 409);
-        assert.equal(referencingOrders.length, 0);
-        assert.equal(activeOrders.length, 0);
-      }
-
-      assert.equal(activeOrders.length > 0 && !storedProduct, false);
-    } finally {
-      allowCheckoutWrite();
-      allowDeletionWrite();
-      Product.updateOne = originalUpdateOne;
-      Product.findOneAndDelete = originalFindOneAndDelete;
-    }
-  });
-
-  it('preserves inventory and order state when deletion races with reservation release', async () => {
-    const admin = await createUser({
-      name: 'Admin',
-      email: 'reservation-release-delete-admin@example.com',
-      role: 'admin',
-    });
-    const buyer = await createUser({
-      name: 'Buyer',
-      email: 'reservation-release-delete-buyer@example.com',
-    });
-    const product = await createProduct({ stockQuantity: 5 });
-    await createCart(buyer, [{ product: product._id, quantity: 2 }]);
-    const checkoutResponse = await orderRequest(buyer);
-    const orderId = checkoutResponse.body.data.order.id;
-    assert.equal(checkoutResponse.status, 201);
-    assert.equal((await Product.findById(product._id)).stockQuantity, 3);
-
-    const originalUpdateOne = Product.updateOne;
-    let releaseWriteStarted;
-    const releaseWriteStartedPromise = new Promise((resolve) => {
-      releaseWriteStarted = resolve;
-    });
-    let allowReleaseWrite;
-    const allowReleaseWritePromise = new Promise((resolve) => {
-      allowReleaseWrite = resolve;
-    });
-    let releaseIntercepted = false;
-    Product.updateOne = function (filter, update, options) {
-      if (
-        options?.session &&
-        update?.$inc?.stockQuantity > 0 &&
-        !releaseIntercepted
-      ) {
-        releaseIntercepted = true;
-        releaseWriteStarted();
-        return allowReleaseWritePromise.then(() =>
-          originalUpdateOne.call(this, filter, update, options)
-        );
-      }
-      return originalUpdateOne.call(this, filter, update, options);
-    };
-
-    const { releaseExpiredReservation } = await import('../src/modules/orders/order.service.js');
-    let releasePromise;
-    try {
-      releasePromise = releaseExpiredReservation(
-        orderId,
-        new Date(Date.now() + 16 * 60 * 1000)
-      );
-      await releaseWriteStartedPromise;
-
-      const deletion = await authedRequest(`/api/v1/products/${product._id}`, {
-        method: 'DELETE',
-        user: admin,
-      });
-      assert.equal(deletion.status, 409);
-      assert.equal((await Product.findById(product._id)).stockQuantity, 3);
-      assert.equal((await Order.findById(orderId)).inventoryReservationStatus, 'reserved');
-
-      allowReleaseWrite();
-      const releaseResult = await releasePromise;
-      assert.equal(releaseResult.released, true);
-      assert.equal((await Product.findById(product._id)).stockQuantity, 5);
-
-      const releasedOrder = await Order.findById(orderId);
-      assert.equal(releasedOrder.inventoryReservationStatus, 'released');
-      assert.equal(await Order.countDocuments({
-        'items.product': product._id,
-        inventoryReservationStatus: 'reserved',
-      }), 0);
-
-      const deletionAfterRelease = await authedRequest(`/api/v1/products/${product._id}`, {
-        method: 'DELETE',
-        user: admin,
-      });
-      assert.equal(deletionAfterRelease.status, 200);
-      assert.equal(await Product.exists({ _id: product._id }), null);
-      assert.equal((await Order.findById(orderId)).inventoryReservationStatus, 'released');
-      assert.equal(await Order.countDocuments({
-        'items.product': product._id,
-        inventoryReservationStatus: 'reserved',
-      }), 0);
-    } finally {
-      allowReleaseWrite();
-      Product.updateOne = originalUpdateOne;
-    }
-  });
-
-  it('releases failed-payment reservations in bounded batches', async () => {
-    const buyerA = await createUser({ name: 'Buyer A', email: 'order-batch-a@example.com' });
-    const buyerB = await createUser({ name: 'Buyer B', email: 'order-batch-b@example.com' });
-    const productA = await createProduct({ stockQuantity: 3 });
-    const productB = await createProduct({ stockQuantity: 3 });
-    await createCart(buyerA, [{ product: productA._id, quantity: 1 }]);
-    await createCart(buyerB, [{ product: productB._id, quantity: 1 }]);
-    const responseA = await orderRequest(
-      buyerA,
-      checkout({ shippingAddress: SHIPPING_ADDRESS })
-    );
-    const responseB = await orderRequest(buyerB);
-    await Order.updateOne(
-      { _id: responseA.body.data.order.id },
-      { $set: { paymentStatus: 'failed', reservationExpiresAt: new Date(Date.now() - 1000) } }
-    );
-    await Order.updateOne(
-      { _id: responseB.body.data.order.id },
-      { $set: { reservationExpiresAt: new Date(Date.now() - 1000) } }
-    );
-
-    const { releaseExpiredReservationsBatch } = await import(
-      '../src/modules/orders/order.service.js'
-    );
-    const now = new Date();
-    const firstBatch = await releaseExpiredReservationsBatch({ now, limit: 1 });
-    const secondBatch = await releaseExpiredReservationsBatch({ now, limit: 1 });
-
-    assert.equal(firstBatch.checked, 1);
-    assert.equal(firstBatch.released, 1);
-    assert.equal(secondBatch.checked, 1);
-    assert.equal(secondBatch.released, 1);
-    assert.equal((await Product.findById(productA._id)).stockQuantity, 3);
-    assert.equal((await Product.findById(productB._id)).stockQuantity, 3);
-    assert.equal(
-      await Order.countDocuments({ inventoryReservationStatus: 'released' }),
-      2
-    );
-  });
-
-  it('restores a reservation on top of a later admin stock edit', async () => {
-    const admin = await createUser({
-      name: 'Admin',
-      email: 'order-release-stock-admin@example.com',
-      role: 'admin',
-    });
-    const buyer = await createUser({ name: 'Buyer', email: 'order-release-stock-buyer@example.com' });
-    const product = await createProduct({ stockQuantity: 5 });
-    await createCart(buyer, [{ product: product._id, quantity: 2 }]);
-    const response = await orderRequest(buyer);
-    assert.equal(response.status, 201);
-
-    const stockEdit = await authedRequest(`/api/v1/products/${product._id}`, {
-      method: 'PATCH',
-      user: admin,
-      body: { stockQuantity: 7, expectedStockQuantity: 3 },
-    });
-    assert.equal(stockEdit.status, 200);
-
-    const { releaseExpiredReservation } = await import('../src/modules/orders/order.service.js');
-    const released = await releaseExpiredReservation(
-      response.body.data.order.id,
-      new Date(Date.now() + 16 * 60 * 1000)
-    );
-
-    assert.equal(released.released, true);
-    assert.equal((await Product.findById(product._id)).stockQuantity, 9);
-  });
-
-  it('retries reservation release safely when an admin stock edit wins the write race', async () => {
-    const admin = await createUser({
-      name: 'Admin',
-      email: 'order-release-race-admin@example.com',
-      role: 'admin',
-    });
-    const buyer = await createUser({ name: 'Buyer', email: 'order-release-race-buyer@example.com' });
-    const product = await createProduct({ stockQuantity: 5 });
-    await createCart(buyer, [{ product: product._id, quantity: 2 }]);
-    const response = await orderRequest(buyer);
-    assert.equal(response.status, 201);
-
-    const originalUpdateOne = Product.updateOne;
-    let releaseUpdateStarted;
-    const releaseUpdateStartedPromise = new Promise((resolve) => {
-      releaseUpdateStarted = resolve;
-    });
-    let allowReleaseUpdate;
-    const allowReleaseUpdatePromise = new Promise((resolve) => {
-      allowReleaseUpdate = resolve;
-    });
-    let intercepted = false;
-    Product.updateOne = function (filter, update, options) {
-      if (options?.session && update?.$inc?.stockQuantity > 0 && !intercepted) {
-        intercepted = true;
-        releaseUpdateStarted();
-        return allowReleaseUpdatePromise.then(() =>
-          originalUpdateOne.call(this, filter, update, options)
-        );
-      }
-      return originalUpdateOne.call(this, filter, update, options);
-    };
-
-    const { releaseExpiredReservation } = await import('../src/modules/orders/order.service.js');
-    let releasePromise;
-    try {
-      releasePromise = releaseExpiredReservation(
-        response.body.data.order.id,
-        new Date(Date.now() + 16 * 60 * 1000)
-      );
-      await releaseUpdateStartedPromise;
-
-      const stockEdit = await authedRequest(`/api/v1/products/${product._id}`, {
-        method: 'PATCH',
-        user: admin,
-        body: { stockQuantity: 7, expectedStockQuantity: 3 },
-      });
-      assert.equal(stockEdit.status, 200);
-      allowReleaseUpdate();
-
-      const releaseResult = await releasePromise;
-      assert.equal(releaseResult.released, true);
-      assert.equal((await Product.findById(product._id)).stockQuantity, 9);
-
-      const secondRelease = await releaseExpiredReservation(
-        response.body.data.order.id,
-        new Date(Date.now() + 17 * 60 * 1000)
-      );
-      assert.equal(secondRelease.released, false);
-      assert.equal(secondRelease.reason, 'already_released');
-      assert.equal((await Product.findById(product._id)).stockQuantity, 9);
-    } finally {
-      allowReleaseUpdate();
-      Product.updateOne = originalUpdateOne;
-    }
-  });
-
-  it('leaves a reservation pending when a referenced product is missing during release', async () => {
-    const buyer = await createUser({ name: 'Buyer', email: 'order-release-missing@example.com' });
-    const existingProduct = await createProduct({ stockQuantity: 4 });
-    const deletedProduct = await createProduct({ stockQuantity: 4 });
-    await createCart(buyer, [
-      { product: existingProduct._id, quantity: 1 },
-      { product: deletedProduct._id, quantity: 1 },
-    ]);
-    const response = await orderRequest(buyer);
-    assert.equal(response.status, 201);
-    assert.equal((await Product.findById(existingProduct._id)).stockQuantity, 3);
-    await Product.deleteOne({ _id: deletedProduct._id });
-
-    const { releaseExpiredReservation } = await import('../src/modules/orders/order.service.js');
-    await assert.rejects(
-      releaseExpiredReservation(
-        response.body.data.order.id,
-        new Date(Date.now() + 16 * 60 * 1000)
-      ),
-      (error) =>
-        error.statusCode === 409 &&
-        /manual reconciliation/i.test(error.message)
-    );
-
-    const order = await Order.findById(response.body.data.order.id);
-    assert.equal(order.inventoryReservationStatus, 'reserved');
-    assert.equal(order.paymentStatus, 'pending');
-    assert.equal(order.reservationReleasedAt, null);
-    assert.equal((await Product.findById(existingProduct._id)).stockQuantity, 3);
   });
 
   it('retries a transient transaction failure without duplicating inventory decrements', async () => {
     const buyer = await createUser({ name: 'Buyer', email: 'order-transient-retry@example.com' });
     const firstProduct = await createProduct({ stockQuantity: 4 });
     const secondProduct = await createProduct({ stockQuantity: 4 });
-    await createCart(buyer, [
+    const cart = await createCart(buyer, [
       { product: firstProduct._id, quantity: 1 },
       { product: secondProduct._id, quantity: 1 },
     ]);
@@ -916,6 +463,7 @@ describe('Orders API and inventory reservations', () => {
     assert.equal(response.status, 201);
     assert.equal((await Product.findById(firstProduct._id)).stockQuantity, 3);
     assert.equal((await Product.findById(secondProduct._id)).stockQuantity, 3);
+    assert.equal((await Cart.findById(cart._id)).items.length, 0);
     assert.equal(await Order.countDocuments({ user: buyer._id }), 1);
   });
 
@@ -948,6 +496,7 @@ describe('Orders API and inventory reservations', () => {
     await createCart(owner, [{ product: product._id, quantity: 1 }]);
     const created = await orderRequest(owner);
     const orderId = created.body.data.order.id;
+    await createCart(owner, [{ product: product._id, quantity: 1 }]);
     await orderRequest(owner);
 
     const ownerDetail = await authedRequest(`/api/v1/orders/${orderId}`, { user: owner });

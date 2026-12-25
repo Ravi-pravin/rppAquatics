@@ -1,7 +1,7 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { signAccessToken } from '../src/modules/auth/auth.tokens.js';
 
 process.env.NODE_ENV = 'test';
@@ -29,9 +29,9 @@ let User;
 let Product;
 let Category;
 let Order;
-let PaymentAttempt;
+let StockPurchase;
 let env;
-let memoryServer;
+let memoryReplicaSet;
 let server;
 let baseUrl;
 
@@ -98,22 +98,58 @@ const createProduct = (overrides = {}) =>
     ...overrides,
   });
 
+const createOrder = ({ customer, product, quantity = 2, status = 'pending', orderNumber }) =>
+  Order.create({
+    orderNumber: orderNumber || `RPP-ADMIN-${Math.random().toString(16).slice(2, 8).toUpperCase()}`,
+    user: customer._id,
+    items: [
+      {
+        product: product?._id || new mongoose.Types.ObjectId(),
+        productName: product?.name || 'Java Fern',
+        sku: product?.sku || 'PLANT-ADMIN',
+        quantity,
+        unitPriceMinor: 1250,
+        lineTotalMinor: 1250 * quantity,
+      },
+    ],
+    currency: 'INR',
+    subtotalMinor: 1250 * quantity,
+    shippingMinor: 0,
+    taxMinor: 0,
+    totalMinor: 1250 * quantity,
+    shippingAddress: {
+      recipientName: customer.name,
+      phone: '+91 98765 43210',
+      addressLine1: '12 Example Road',
+      addressLine2: '',
+      city: 'Pune',
+      state: 'Maharashtra',
+      postalCode: '411001',
+      countryCode: 'IN',
+    },
+    status,
+    idempotencyKey: `admin-order-idempotency-${Math.random().toString(16).slice(2, 10)}`,
+    requestHash: 'a'.repeat(64),
+  });
+
 before(async () => {
-  memoryServer = await MongoMemoryServer.create();
-  await mongoose.connect(memoryServer.getUri('rpp_aquatics_admin_test'));
+  memoryReplicaSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+  });
+  await mongoose.connect(memoryReplicaSet.getUri('rpp_aquatics_admin_test'));
   ({ default: app } = await import('../src/app.js'));
   ({ default: User } = await import('../src/modules/users/user.model.js'));
   ({ default: Product } = await import('../src/modules/products/product.model.js'));
   ({ default: Category } = await import('../src/modules/categories/category.model.js'));
   ({ default: Order } = await import('../src/modules/orders/order.model.js'));
-  ({ default: PaymentAttempt } = await import('../src/modules/payments/paymentAttempt.model.js'));
+  ({ default: StockPurchase } = await import('../src/modules/stockPurchases/stockPurchase.model.js'));
   ({ default: env } = await import('../src/config/env.js'));
   await Promise.all([
     User.syncIndexes(),
     Product.syncIndexes(),
     Category.syncIndexes(),
     Order.syncIndexes(),
-    PaymentAttempt.syncIndexes(),
+    StockPurchase.syncIndexes(),
   ]);
 
   server = app.listen(0, '127.0.0.1');
@@ -130,14 +166,14 @@ beforeEach(async () => {
     Product.deleteMany({}),
     Category.deleteMany({}),
     Order.deleteMany({}),
-    PaymentAttempt.deleteMany({}),
+    StockPurchase.deleteMany({}),
   ]);
 });
 
 after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve));
   await mongoose.disconnect();
-  if (memoryServer) await memoryServer.stop();
+  if (memoryReplicaSet) await memoryReplicaSet.stop();
 });
 
 describe('Admin API', () => {
@@ -147,17 +183,11 @@ describe('Admin API', () => {
       api('/api/v1/admin/dashboard'),
       api('/api/v1/admin/products'),
       api('/api/v1/admin/categories'),
-      api('/api/v1/admin/customers'),
-      api(`/api/v1/admin/customers/${id}`),
       api('/api/v1/admin/orders'),
       api(`/api/v1/admin/orders/${id}`),
-      api(`/api/v1/admin/customers/${id}/status`, {
+      api(`/api/v1/admin/orders/${id}/status`, {
         method: 'PATCH',
-        body: { isActive: false },
-      }),
-      api(`/api/v1/admin/orders/${id}/fulfillment`, {
-        method: 'PATCH',
-        body: { fulfillmentStatus: 'shipped' },
+        body: { status: 'confirmed' },
       }),
     ]);
 
@@ -174,17 +204,11 @@ describe('Admin API', () => {
       api('/api/v1/admin/dashboard', { user: customer }),
       api('/api/v1/admin/products', { user: customer }),
       api('/api/v1/admin/categories', { user: customer }),
-      api('/api/v1/admin/customers', { user: customer }),
       api('/api/v1/admin/orders', { user: customer }),
-      api(`/api/v1/admin/customers/${id}/status`, {
+      api(`/api/v1/admin/orders/${id}/status`, {
         method: 'PATCH',
         user: customer,
-        body: { isActive: false },
-      }),
-      api(`/api/v1/admin/orders/${id}/fulfillment`, {
-        method: 'PATCH',
-        user: customer,
-        body: { fulfillmentStatus: 'shipped' },
+        body: { status: 'confirmed' },
       }),
     ]);
 
@@ -194,57 +218,107 @@ describe('Admin API', () => {
     }
   });
 
-  it('returns dashboard metrics from current database records', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'dashboard-admin@example.com', role: 'admin' });
-    await createProduct();
-    await createProduct({ isActive: false });
-    await createCategory();
-    await createCategory({ isActive: false });
-    await createUser({ name: 'Customer', email: 'dashboard-customer@example.com' });
-    await createUser({
-      name: 'Inactive Customer',
-      email: 'dashboard-inactive@example.com',
-      isActive: false,
+  it('returns all-zero dashboard summary safely on an empty database', async () => {
+    const admin = await createUser({
+      name: 'Empty Dashboard Admin',
+      email: 'empty-dashboard-admin@example.com',
+      role: 'admin',
     });
 
     const response = await api('/api/v1/admin/dashboard', { user: admin });
 
     assert.equal(response.status, 200);
-    assert.deepEqual(response.body.data.metrics, {
-      totalProducts: 2,
-      activeProducts: 1,
-      totalCategories: 2,
-      activeCategories: 1,
-      totalCustomers: 2,
-      activeCustomers: 1,
-      totalOrders: 0,
-      pendingPaymentOrders: 0,
-      paidOrders: 0,
-      processingOrders: 0,
+    assert.deepEqual(response.body.data, {
+      inventory: {
+        totalProducts: 0,
+        activeProducts: 0,
+        totalStockUnits: 0,
+        outOfStockCount: 0,
+        lowStockCount: 0,
+        lowStockThreshold: 5,
+        attentionProducts: [],
+      },
+      stockPurchases: {
+        totalPurchases: 0,
+        totalUnitsPurchased: 0,
+        totalSpendMinor: 0,
+        recentPurchases: [],
+      },
+      orders: {
+        totalOrders: 0,
+        pending: 0,
+        confirmed: 0,
+        processing: 0,
+        shipped: 0,
+        delivered: 0,
+        cancelled: 0,
+      },
     });
+    assert.equal(response.body.data.metrics, undefined);
   });
 
-  it('lists and scopes admin order details with safe customer projections', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'orders-admin@example.com', role: 'admin' });
-    const customer = await createUser({ name: 'Order Customer', email: 'order-customer@example.com' });
-    const order = await Order.create({
-      orderNumber: 'RPP-ADMIN-ORDER-0001',
+  it('aggregates active-only inventory, stock purchases, and new + legacy order counts accurately', async () => {
+    const admin = await createUser({ name: 'Admin', email: 'dashboard-admin@example.com', role: 'admin' });
+    const customer = await createUser({ name: 'Customer', email: 'dashboard-customer@example.com' });
+
+    const outOfStockActive = await createProduct({ name: 'Zero Plant', sku: 'SKU-ZERO', stockQuantity: 0, isActive: true });
+    const lowStockA = await createProduct({ name: 'Low Plant A', sku: 'SKU-LOW-A', stockQuantity: 1, isActive: true });
+    const lowStockB = await createProduct({ name: 'Low Plant B', sku: 'SKU-LOW-B', stockQuantity: 5, isActive: true });
+    const healthyActive = await createProduct({ name: 'Healthy Plant', sku: 'SKU-HEALTHY', stockQuantity: 20, isActive: true });
+    // Inactive products must be included in totalProducts ONLY, excluded from stock/low/out counts and attention list
+    await createProduct({ name: 'Inactive Zero', sku: 'SKU-INACT-0', stockQuantity: 0, isActive: false });
+    await createProduct({ name: 'Inactive Low', sku: 'SKU-INACT-3', stockQuantity: 3, isActive: false });
+
+    // Create 6 stock purchases to verify exact aggregation and limit-5 recent list
+    const purchaseInputs = [
+      { product: healthyActive, supplierName: 'Supplier 1', quantity: 2, unitCostMinor: 10000, purchaseDate: new Date('2026-01-01T00:00:00Z') },
+      { product: healthyActive, supplierName: 'Supplier 2', quantity: 3, unitCostMinor: 15000, purchaseDate: new Date('2026-01-02T00:00:00Z') },
+      { product: lowStockA, supplierName: 'Supplier 3', quantity: 4, unitCostMinor: 20000, purchaseDate: new Date('2026-01-03T00:00:00Z') },
+      { product: lowStockB, supplierName: 'Supplier 4', quantity: 5, unitCostMinor: 25000, purchaseDate: new Date('2026-01-04T00:00:00Z') },
+      { product: outOfStockActive, supplierName: 'Supplier 5', quantity: 6, unitCostMinor: 30000, purchaseDate: new Date('2026-01-05T00:00:00Z') },
+      { product: healthyActive, supplierName: 'Supplier 6', quantity: 7, unitCostMinor: 35000, purchaseDate: new Date('2026-01-06T00:00:00Z') },
+    ];
+    await StockPurchase.insertMany(
+      purchaseInputs.map((item) => ({
+        product: item.product._id,
+        productName: item.product.name,
+        sku: item.product.sku,
+        supplierName: item.supplierName,
+        quantity: item.quantity,
+        currency: 'INR',
+        unitCostMinor: item.unitCostMinor,
+        totalCostMinor: item.unitCostMinor * item.quantity,
+        purchaseDate: item.purchaseDate,
+        notes: '',
+        recordedBy: admin._id,
+      }))
+    );
+
+    // New-schema orders across statuses
+    await createOrder({ customer, status: 'pending' });
+    await createOrder({ customer, status: 'processing' });
+    await createOrder({ customer, status: 'shipped' });
+    await createOrder({ customer, status: 'delivered' });
+
+    // Legacy-schema orders (no `status` field)
+    const now = new Date();
+    const baseLegacy = {
       user: customer._id,
       items: [{
-        product: new mongoose.Types.ObjectId(),
-        productName: 'Java Fern',
-        sku: 'PLANT-ADMIN',
-        quantity: 2,
-        unitPriceMinor: 1250,
-        lineTotalMinor: 2500,
+        product: healthyActive._id,
+        productName: healthyActive.name,
+        sku: healthyActive.sku,
+        quantity: 1,
+        unitPriceMinor: 1000,
+        lineTotalMinor: 1000,
       }],
       currency: 'INR',
-      subtotalMinor: 2500,
+      subtotalMinor: 1000,
       shippingMinor: 0,
       taxMinor: 0,
-      totalMinor: 2500,
+      totalMinor: 1000,
       shippingAddress: {
-        recipientName: 'Order Customer',
+        recipientName: 'Legacy Buyer',
         phone: '+91 98765 43210',
         addressLine1: '12 Example Road',
         addressLine2: '',
@@ -253,27 +327,94 @@ describe('Admin API', () => {
         postalCode: '411001',
         countryCode: 'IN',
       },
-      paymentStatus: 'paid',
-      fulfillmentStatus: 'processing',
-      inventoryReservationStatus: 'committed',
-      reservationExpiresAt: new Date(),
-      idempotencyKey: 'admin-order-idempotency-0001',
-      requestHash: 'a'.repeat(64),
+      requestHash: 'e'.repeat(64),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await Order.collection.insertMany([
+      {
+        ...baseLegacy,
+        orderNumber: 'RPP-DASH-LEGACY-PENDING',
+        paymentStatus: 'pending',
+        fulfillmentStatus: 'awaiting_payment',
+        idempotencyKey: 'dash-legacy-1',
+      },
+      {
+        ...baseLegacy,
+        orderNumber: 'RPP-DASH-LEGACY-CONFIRMED',
+        paymentStatus: 'paid',
+        fulfillmentStatus: 'awaiting_payment',
+        idempotencyKey: 'dash-legacy-2',
+      },
+      {
+        ...baseLegacy,
+        orderNumber: 'RPP-DASH-LEGACY-CANCELLED',
+        paymentStatus: 'expired',
+        fulfillmentStatus: 'cancelled',
+        idempotencyKey: 'dash-legacy-3',
+      },
+    ]);
+
+    const response = await api('/api/v1/admin/dashboard', { user: admin });
+
+    assert.equal(response.status, 200);
+    const { inventory, stockPurchases, orders } = response.body.data;
+
+    // Inventory (active products only for stock units / low / out / attention)
+    assert.equal(inventory.totalProducts, 6);
+    assert.equal(inventory.activeProducts, 4);
+    assert.equal(inventory.totalStockUnits, 26); // 0 + 1 + 5 + 20
+    assert.equal(inventory.outOfStockCount, 1);
+    assert.equal(inventory.lowStockCount, 2);
+    assert.deepEqual(
+      inventory.attentionProducts.map((p) => ({ sku: p.sku, stockQuantity: p.stockQuantity })),
+      [
+        { sku: 'SKU-ZERO', stockQuantity: 0 },
+        { sku: 'SKU-LOW-A', stockQuantity: 1 },
+        { sku: 'SKU-LOW-B', stockQuantity: 5 },
+      ]
+    );
+
+    // Stock purchases (2+3+4+5+6+7 = 27 units; 20000+45000+80000+125000+180000+245000 = 695000 paise)
+    assert.equal(stockPurchases.totalPurchases, 6);
+    assert.equal(stockPurchases.totalUnitsPurchased, 27);
+    assert.equal(stockPurchases.totalSpendMinor, 695000);
+    assert.equal(stockPurchases.recentPurchases.length, 5);
+    assert.equal(stockPurchases.recentPurchases[0].supplierName, 'Supplier 6');
+    assert.equal(stockPurchases.recentPurchases[4].supplierName, 'Supplier 2');
+
+    // Orders (new + legacy mapped identically and summing to totalOrders)
+    assert.deepEqual(orders, {
+      totalOrders: 7,
+      pending: 2,
+      confirmed: 1,
+      processing: 1,
+      shipped: 1,
+      delivered: 1,
+      cancelled: 1,
     });
-    await PaymentAttempt.create({
-      user: customer._id,
-      order: order._id,
-      idempotencyKey: 'admin-payment-attempt-key-0001',
-      providerOrderId: 'order_adminReview1',
-      providerPaymentId: 'pay_adminReview1',
-      amountMinor: 2500,
-      currency: 'INR',
-      status: 'captured_after_expiry',
-      reconciliationRequired: true,
-      failureCode: 'reservation_expired',
+    const statusSum =
+      orders.pending +
+      orders.confirmed +
+      orders.processing +
+      orders.shipped +
+      orders.delivered +
+      orders.cancelled;
+    assert.equal(statusSum, orders.totalOrders);
+    assert.equal(orders.pendingPaymentOrders, undefined);
+    assert.equal(orders.paidOrders, undefined);
+  });
+
+  it('lists and scopes admin order details with safe customer projections', async () => {
+    const admin = await createUser({ name: 'Admin', email: 'orders-admin@example.com', role: 'admin' });
+    const customer = await createUser({ name: 'Order Customer', email: 'order-customer@example.com' });
+    const order = await createOrder({
+      customer,
+      status: 'pending',
+      orderNumber: 'RPP-ADMIN-ORDER-0001',
     });
 
-    const list = await api('/api/v1/admin/orders?paymentStatus=paid&search=order-customer', {
+    const list = await api('/api/v1/admin/orders?status=pending&search=order-customer', {
       user: admin,
     });
     const detail = await api(`/api/v1/admin/orders/${order._id}`, { user: admin });
@@ -281,13 +422,11 @@ describe('Admin API', () => {
     assert.equal(list.status, 200);
     assert.equal(list.body.data.orders.length, 1);
     assert.equal(list.body.data.orders[0].customer.email, customer.email);
+    assert.equal(list.body.data.orders[0].status, 'pending');
     assert.equal(detail.status, 200);
     assert.equal(detail.body.data.order.shippingAddress.city, 'Pune');
     assert.equal(detail.body.data.order.user, undefined);
     assert.equal(detail.body.data.order.idempotencyKey, undefined);
-    assert.equal(detail.body.data.order.paymentReconciliationRequired, true);
-    assert.equal(detail.body.data.order.paymentIssues[0].issue, 'reservation_expired');
-    assert.equal(detail.body.data.order.paymentIssues[0].providerPaymentId, undefined);
   });
 
   it('searches matching customers beyond the previous 500-record cutoff', async () => {
@@ -311,37 +450,10 @@ describe('Admin API', () => {
       }))
     );
     const lastCustomer = additionalCustomers[additionalCustomers.length - 1];
-    const order = await Order.create({
+    const order = await createOrder({
+      customer: lastCustomer,
+      status: 'processing',
       orderNumber: 'RPP-SEARCH-CUTOFF-0001',
-      user: lastCustomer._id,
-      items: [{
-        product: new mongoose.Types.ObjectId(),
-        productName: 'Java Fern',
-        sku: 'PLANT-SEARCH-CUTOFF',
-        quantity: 1,
-        unitPriceMinor: 2500,
-        lineTotalMinor: 2500,
-      }],
-      currency: 'INR',
-      subtotalMinor: 2500,
-      shippingMinor: 0,
-      taxMinor: 0,
-      totalMinor: 2500,
-      shippingAddress: {
-        recipientName: 'Matching Customer',
-        phone: '+91 98765 43210',
-        addressLine1: '12 Example Road',
-        city: 'Pune',
-        state: 'Maharashtra',
-        postalCode: '411001',
-        countryCode: 'IN',
-      },
-      paymentStatus: 'paid',
-      fulfillmentStatus: 'processing',
-      inventoryReservationStatus: 'committed',
-      reservationExpiresAt: new Date(),
-      idempotencyKey: 'order-search-cutoff-idempotency-0001',
-      requestHash: 'c'.repeat(64),
     });
 
     const response = await api(
@@ -355,73 +467,147 @@ describe('Admin API', () => {
     assert.equal(response.body.data.orders[0].customer.email, lastCustomer.email);
   });
 
-  it('allows only validated fulfillment transitions and records the admin actor', async () => {
-    const admin = await createUser({ name: 'Fulfillment Admin', email: 'fulfillment-admin@example.com', role: 'admin' });
-    const customer = await createUser({ name: 'Fulfillment Customer', email: 'fulfillment-customer@example.com' });
-    const order = await Order.create({
-      orderNumber: 'RPP-FULFILLMENT-0001',
+  it('enforces pending -> confirmed -> processing -> shipped -> delivered transitions and records history', async () => {
+    const admin = await createUser({ name: 'Status Admin', email: 'status-admin@example.com', role: 'admin' });
+    const customer = await createUser({ name: 'Status Customer', email: 'status-customer@example.com' });
+    const order = await createOrder({ customer, status: 'pending' });
+
+    const invalidSkip = await api(`/api/v1/admin/orders/${order._id}/status`, {
+      method: 'PATCH',
+      user: admin,
+      body: { status: 'shipped' },
+    });
+    assert.equal(invalidSkip.status, 409);
+
+    for (const nextStatus of ['confirmed', 'processing', 'shipped', 'delivered']) {
+      const response = await api(`/api/v1/admin/orders/${order._id}/status`, {
+        method: 'PATCH',
+        user: admin,
+        body: { status: nextStatus },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data.order.status, nextStatus);
+    }
+
+    const cancelAfterDelivered = await api(`/api/v1/admin/orders/${order._id}/status`, {
+      method: 'PATCH',
+      user: admin,
+      body: { status: 'cancelled' },
+    });
+    assert.equal(cancelAfterDelivered.status, 409);
+
+    const detail = await api(`/api/v1/admin/orders/${order._id}`, { user: admin });
+    assert.equal(detail.body.data.order.statusHistory.length, 4);
+    assert.equal(detail.body.data.order.statusHistory[0].actor.id, admin._id.toString());
+    assert.equal(detail.body.data.order.statusHistory[0].fromStatus, 'pending');
+    assert.equal(detail.body.data.order.statusHistory[0].toStatus, 'confirmed');
+  });
+
+  it('cancels an order before delivery and restores product stock in the same transaction', async () => {
+    const admin = await createUser({ name: 'Cancel Admin', email: 'cancel-admin@example.com', role: 'admin' });
+    const customer = await createUser({ name: 'Cancel Customer', email: 'cancel-customer@example.com' });
+    const product = await createProduct({ stockQuantity: 3 });
+    const order = await createOrder({ customer, product, quantity: 2, status: 'confirmed' });
+
+    const cancelled = await api(`/api/v1/admin/orders/${order._id}/status`, {
+      method: 'PATCH',
+      user: admin,
+      body: { status: 'cancelled' },
+    });
+
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.body.data.order.status, 'cancelled');
+    assert.equal((await Product.findById(product._id)).stockQuantity, 5);
+
+    const secondCancel = await api(`/api/v1/admin/orders/${order._id}/status`, {
+      method: 'PATCH',
+      user: admin,
+      body: { status: 'cancelled' },
+    });
+    assert.equal(secondCancel.status, 409);
+    assert.equal((await Product.findById(product._id)).stockQuantity, 5);
+  });
+
+  it('safely maps, filters, and updates legacy awaiting_payment and paid orders without deleting them', async () => {
+    const admin = await createUser({ name: 'Legacy Admin', email: 'legacy-admin@example.com', role: 'admin' });
+    const customer = await createUser({ name: 'Legacy Customer', email: 'legacy-customer@example.com' });
+    const product = await createProduct({ stockQuantity: 4 });
+
+    const legacyPendingId = new mongoose.Types.ObjectId();
+    const legacyPaidId = new mongoose.Types.ObjectId();
+    const now = new Date();
+    const baseLegacyDoc = {
       user: customer._id,
-      items: [{
-        product: new mongoose.Types.ObjectId(),
-        productName: 'Java Fern',
-        sku: 'PLANT-FULFILLMENT',
-        quantity: 1,
-        unitPriceMinor: 2500,
-        lineTotalMinor: 2500,
-      }],
+      items: [
+        {
+          product: product._id,
+          productName: product.name,
+          sku: product.sku,
+          quantity: 1,
+          unitPriceMinor: 1000,
+          lineTotalMinor: 1000,
+        },
+      ],
       currency: 'INR',
-      subtotalMinor: 2500,
+      subtotalMinor: 1000,
       shippingMinor: 0,
       taxMinor: 0,
-      totalMinor: 2500,
+      totalMinor: 1000,
       shippingAddress: {
-        recipientName: 'Fulfillment Customer',
+        recipientName: 'Legacy Customer',
         phone: '+91 98765 43210',
         addressLine1: '12 Example Road',
+        addressLine2: '',
         city: 'Pune',
         state: 'Maharashtra',
         postalCode: '411001',
         countryCode: 'IN',
       },
-      paymentStatus: 'paid',
-      fulfillmentStatus: 'processing',
-      inventoryReservationStatus: 'committed',
-      reservationExpiresAt: new Date(),
-      idempotencyKey: 'fulfillment-order-idempotency-0001',
-      requestHash: 'b'.repeat(64),
-    });
+      requestHash: 'd'.repeat(64),
+      createdAt: now,
+      updatedAt: now,
+    };
 
-    const invalidSkip = await api(`/api/v1/admin/orders/${order._id}/fulfillment`, {
-      method: 'PATCH',
-      user: admin,
-      body: { fulfillmentStatus: 'delivered' },
-    });
-    const shipped = await api(`/api/v1/admin/orders/${order._id}/fulfillment`, {
-      method: 'PATCH',
-      user: admin,
-      body: { fulfillmentStatus: 'shipped' },
-    });
-    const delivered = await api(`/api/v1/admin/orders/${order._id}/fulfillment`, {
-      method: 'PATCH',
-      user: admin,
-      body: { fulfillmentStatus: 'delivered' },
-    });
-    const attemptToMarkPayment = await api(`/api/v1/admin/orders/${order._id}/fulfillment`, {
-      method: 'PATCH',
-      user: admin,
-      body: { fulfillmentStatus: 'paid' },
-    });
+    await Order.collection.insertMany([
+      {
+        ...baseLegacyDoc,
+        _id: legacyPendingId,
+        orderNumber: 'RPP-LEGACY-PENDING',
+        paymentStatus: 'pending',
+        fulfillmentStatus: 'awaiting_payment',
+        idempotencyKey: 'legacy-pending-key-0001',
+      },
+      {
+        ...baseLegacyDoc,
+        _id: legacyPaidId,
+        orderNumber: 'RPP-LEGACY-PAID',
+        paymentStatus: 'paid',
+        fulfillmentStatus: 'awaiting_payment',
+        idempotencyKey: 'legacy-paid-key-0002',
+      },
+    ]);
 
-    assert.equal(invalidSkip.status, 409);
-    assert.equal(shipped.status, 200);
-    assert.equal(shipped.body.data.order.fulfillmentHistory[0].actor.id, admin._id.toString());
-    await Order.updateOne(
-      { _id: order._id },
-      { $set: { paymentStatus: 'partially_refunded' } }
-    );
-    assert.equal(delivered.status, 200);
-    assert.equal(attemptToMarkPayment.status, 400);
-    assert.equal((await Order.findById(order._id)).paymentStatus, 'partially_refunded');
+    const pendingList = await api('/api/v1/admin/orders?status=pending', { user: admin });
+    const confirmedList = await api('/api/v1/admin/orders?status=confirmed', { user: admin });
+
+    assert.equal(pendingList.status, 200);
+    assert.equal(pendingList.body.data.orders.length, 1);
+    assert.equal(pendingList.body.data.orders[0].orderNumber, 'RPP-LEGACY-PENDING');
+    assert.equal(pendingList.body.data.orders[0].status, 'pending');
+
+    assert.equal(confirmedList.status, 200);
+    assert.equal(confirmedList.body.data.orders.length, 1);
+    assert.equal(confirmedList.body.data.orders[0].orderNumber, 'RPP-LEGACY-PAID');
+    assert.equal(confirmedList.body.data.orders[0].status, 'confirmed');
+
+    const advancedLegacy = await api(`/api/v1/admin/orders/${legacyPaidId}/status`, {
+      method: 'PATCH',
+      user: admin,
+      body: { status: 'processing' },
+    });
+    assert.equal(advancedLegacy.status, 200);
+    assert.equal(advancedLegacy.body.data.order.status, 'processing');
+    assert.equal(await Order.countDocuments({}), 2);
   });
 
   it('lists active and inactive products with validated search and pagination', async () => {
@@ -465,66 +651,17 @@ describe('Admin API', () => {
     assert.equal(response.body.data.categories[0].activeProductCount, 1);
   });
 
-  it('lists and updates customers using safe fields without allowing role changes', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'customers-admin@example.com', role: 'admin' });
-    const customer = await createUser({
-      name: 'Searchable Customer',
-      email: 'searchable@example.com',
-    });
-    const list = await api('/api/v1/admin/customers?search=Searchable&status=active', { user: admin });
-    const details = await api(`/api/v1/admin/customers/${customer._id}`, { user: admin });
-    const updated = await api(`/api/v1/admin/customers/${customer._id}/status`, {
-      method: 'PATCH',
-      user: admin,
-      body: { isActive: false, role: 'admin' },
-    });
-    const promoted = await User.findById(customer._id);
-
-    assert.equal(list.status, 200);
-    assert.equal(list.body.data.customers.length, 1);
-    assert.equal(details.status, 200);
-    assert.equal(details.body.data.customer.password, undefined);
-    assert.equal(details.body.data.customer.passwordHash, undefined);
-    assert.equal(details.body.data.customer.role, 'customer');
-    assert.equal(updated.status, 200);
-    assert.equal(updated.body.data.customer.isActive, false);
-    assert.equal(promoted.role, 'customer');
-    assert.equal(promoted.isActive, false);
-  });
-
-  it('rejects invalid customer IDs and status input, and hides non-customer accounts', async () => {
-    const admin = await createUser({ name: 'Admin', email: 'validation-admin@example.com', role: 'admin' });
-    const otherAdmin = await createUser({
-      name: 'Other Admin',
-      email: 'other-admin@example.com',
-      role: 'admin',
-    });
-    const invalidId = await api('/api/v1/admin/customers/not-an-id', { user: admin });
-    const invalidStatus = await api(`/api/v1/admin/customers/${otherAdmin._id}/status`, {
-      method: 'PATCH',
-      user: admin,
-      body: { isActive: 'false' },
-    });
-    const hiddenAdmin = await api(`/api/v1/admin/customers/${otherAdmin._id}`, { user: admin });
-
-    assert.equal(invalidId.status, 400);
-    assert.equal(invalidStatus.status, 400);
-    assert.equal(hiddenAdmin.status, 404);
-  });
-
-  it('requires CSRF for customer status changes', async () => {
+  it('requires CSRF for admin mutation requests', async () => {
     const admin = await createUser({ name: 'Admin', email: 'csrf-admin@example.com', role: 'admin' });
-    const customer = await createUser({ name: 'Customer', email: 'csrf-customer@example.com' });
+    const id = new mongoose.Types.ObjectId().toString();
 
-    const response = await api(`/api/v1/admin/customers/${customer._id}/status`, {
+    const response = await api(`/api/v1/admin/orders/${id}/status`, {
       method: 'PATCH',
       user: admin,
       csrf: false,
-      body: { isActive: false },
+      body: { status: 'confirmed' },
     });
-    const unchanged = await User.findById(customer._id);
 
     assert.equal(response.status, 403);
-    assert.equal(unchanged.isActive, true);
   });
 });

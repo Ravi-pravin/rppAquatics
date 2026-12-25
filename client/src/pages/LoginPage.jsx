@@ -12,22 +12,23 @@ import { hasValidationErrors, validateLogin } from '../utils/validation.js';
 export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, isAuthenticated, isLoading } = useAuth();
+  const { login, isAuthenticated, isLoading, user } = useAuth();
   const [values, setValues] = useState({ email: '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const redirectTo = location.state?.from || '/account';
+  const requestedRedirect = location.state?.from;
   const notice = location.state?.notice;
 
   useDocumentTitle(`Log in | ${APP_NAME}`);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      navigate(redirectTo, { replace: true });
+      const destination = requestedRedirect || (user?.role === 'admin' ? '/admin' : '/account');
+      navigate(destination, { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate, redirectTo]);
+  }, [isAuthenticated, isLoading, navigate, requestedRedirect, user]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -50,8 +51,13 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login({ email: values.email.trim(), password: values.password });
-      navigate(redirectTo, { replace: true });
+      const authenticatedUser = await login({
+        email: values.email.trim(),
+        password: values.password,
+      });
+      const destination =
+        requestedRedirect || (authenticatedUser?.role === 'admin' ? '/admin' : '/account');
+      navigate(destination, { replace: true });
     } catch (error) {
       setFormError(getApiErrorMessage(error, 'Unable to log in. Please try again.'));
       setFieldErrors(getFieldErrors(error));
