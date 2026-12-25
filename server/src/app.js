@@ -12,11 +12,6 @@ import categoryRoutes from './modules/categories/category.routes.js';
 import orderRoutes from './modules/orders/order.routes.js';
 import productRoutes from './modules/products/product.routes.js';
 import { csrfProtection } from './middlewares/csrfProtection.js';
-import {
-  createEnvironmentHeadersMiddleware,
-  createRobotsTxtHandler,
-} from './middlewares/environmentHeaders.js';
-import { createProxySharedSecretMiddleware } from './middlewares/proxySharedSecret.js';
 import errorHandler from './middlewares/errorHandler.js';
 import notFoundHandler from './middlewares/notFoundHandler.js';
 
@@ -25,9 +20,9 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
-app.use(createEnvironmentHeadersMiddleware(env.appEnv));
-app.get('/robots.txt', createRobotsTxtHandler(env.appEnv));
-app.use(createProxySharedSecretMiddleware(env.proxySharedSecret));
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain; charset=utf-8').status(200).send('User-agent: *\nDisallow: /api/\n');
+});
 app.use(
   cors({
     origin: env.corsAllowLocalhost ? [env.clientUrl, 'http://localhost:5173'] : env.clientUrl,
