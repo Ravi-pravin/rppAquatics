@@ -148,7 +148,7 @@
 .order-tab.is-active {
   border-color: var(--emerald);
   background: var(--emerald);
-  color: var(--white);
+  color: var(--on-accent, var(--white));
 }
 
 .order-tab-count {
@@ -166,8 +166,8 @@
 }
 
 .order-tab.is-active .order-tab-count {
-  background: rgba(255, 255, 255, 0.22);
-  color: var(--white);
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--on-accent, var(--white));
 }
 
 .order-card-heading,
