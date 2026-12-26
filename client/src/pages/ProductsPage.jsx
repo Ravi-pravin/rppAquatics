@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/errors.js';
 import { getCategoryBySlug, listCategories } from '../api/categoryApi.js';
@@ -9,7 +9,6 @@ import ProductCard from '../components/ProductCard.jsx';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { APP_NAME } from '../utils/constants.js';
 import {
-  PRODUCT_SORT_OPTIONS,
   buildProductSearchParams,
   parseCategoryFilterTokens,
   parseProductFilters,
@@ -38,35 +37,6 @@ export default function ProductsPage() {
   const [pagination, setPagination] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
-  const sortMenuRef = useRef(null);
-
-  useEffect(() => {
-    if (!sortMenuOpen) return undefined;
-
-    const handleClickOutside = (event) => {
-      if (sortMenuRef.current && !sortMenuRef.current.contains(event.target)) {
-        setSortMenuOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setSortMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [sortMenuOpen]);
-
-  const currentSortLabel =
-    PRODUCT_SORT_OPTIONS.find((option) => option.value === filters.sort)?.label ||
-    PRODUCT_SORT_OPTIONS[0].label;
 
   useDocumentTitle(`Products | ${APP_NAME}`);
 
@@ -263,8 +233,7 @@ export default function ProductsPage() {
     selectedCategories.length +
     (filters.search ? 1 : 0) +
     (filters.featured === 'true' ? 1 : 0) +
-    (filters.inStock ? 1 : 0) +
-    (filters.sort !== '-createdAt' ? 1 : 0);
+    (filters.inStock ? 1 : 0);
 
   const hasActiveFilters = activeFilterCount > 0 || Boolean(filters.category);
   const productCount = pagination?.total ?? products.length;
@@ -359,91 +328,14 @@ export default function ProductsPage() {
               ) : null}
             </label>
 
-            <div className="filter-bar-actions">
-              <div className="filter-sort-dropdown" ref={sortMenuRef}>
-                <button
-                  type="button"
-                  className={
-                    sortMenuOpen ? 'filter-sort-pill is-open' : 'filter-sort-pill'
-                  }
-                  aria-haspopup="listbox"
-                  aria-expanded={sortMenuOpen}
-                  aria-label={`Sort products: ${currentSortLabel}`}
-                  onClick={() => setSortMenuOpen((open) => !open)}
-                >
-                  <span className="filter-sort-label">Sort:</span>
-                  <span className="filter-sort-value">{currentSortLabel}</span>
-                  <svg
-                    className="filter-sort-chevron"
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
-
-                {sortMenuOpen ? (
-                  <ul
-                    className="filter-sort-menu"
-                    role="listbox"
-                    aria-label="Sort products by"
-                  >
-                    {PRODUCT_SORT_OPTIONS.map((option) => {
-                      const isSelected = option.value === filters.sort;
-                      return (
-                        <li key={option.value} role="option" aria-selected={isSelected}>
-                          <button
-                            type="button"
-                            className={
-                              isSelected
-                                ? 'filter-sort-option is-selected'
-                                : 'filter-sort-option'
-                            }
-                            onClick={() => {
-                              updateFilters({ sort: option.value });
-                              setSortMenuOpen(false);
-                            }}
-                          >
-                            <span>{option.label}</span>
-                            {isSelected ? (
-                              <svg
-                                width="15"
-                                height="15"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
-                              >
-                                <path d="M20 6 9 17l-5-5" />
-                              </svg>
-                            ) : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-              </div>
-
-              <button
-                type="button"
-                className="button button-secondary filter-clear-btn"
-                onClick={clearFilters}
-                disabled={!hasActiveFilters}
-              >
-                {activeFilterCount > 0 ? `Clear filters (${activeFilterCount})` : 'Clear filters'}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="button button-secondary filter-clear-btn"
+              onClick={clearFilters}
+              disabled={!hasActiveFilters}
+            >
+              {activeFilterCount > 0 ? `Clear filters (${activeFilterCount})` : 'Clear filters'}
+            </button>
           </div>
 
           <div className="filter-tag-rail" role="group" aria-label="Filter tags">
