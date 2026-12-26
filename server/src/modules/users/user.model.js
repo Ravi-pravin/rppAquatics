@@ -53,6 +53,57 @@ const userSchema = new mongoose.Schema(
       default: true,
       required: true,
     },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: [30, 'Phone number must be at most 30 characters'],
+      default: '',
+    },
+    alternateContact: {
+      type: String,
+      trim: true,
+      maxlength: [120, 'Alternate contact must be at most 120 characters'],
+      default: '',
+    },
+    address: {
+      addressLine1: {
+        type: String,
+        trim: true,
+        maxlength: [200, 'Address line 1 must be at most 200 characters'],
+        default: '',
+      },
+      addressLine2: {
+        type: String,
+        trim: true,
+        maxlength: [200, 'Address line 2 must be at most 200 characters'],
+        default: '',
+      },
+      city: {
+        type: String,
+        trim: true,
+        maxlength: [100, 'City must be at most 100 characters'],
+        default: '',
+      },
+      state: {
+        type: String,
+        trim: true,
+        maxlength: [100, 'State must be at most 100 characters'],
+        default: '',
+      },
+      postalCode: {
+        type: String,
+        trim: true,
+        maxlength: [20, 'Postal code must be at most 20 characters'],
+        default: '',
+      },
+      countryCode: {
+        type: String,
+        trim: true,
+        uppercase: true,
+        maxlength: [2, 'Country code must be 2 letters'],
+        default: 'IN',
+      },
+    },
   },
   { timestamps: true }
 );
@@ -72,6 +123,16 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     email: this.email,
     role: this.role,
     isActive: this.isActive,
+    phone: this.phone || '',
+    alternateContact: this.alternateContact || '',
+    address: {
+      addressLine1: this.address?.addressLine1 || '',
+      addressLine2: this.address?.addressLine2 || '',
+      city: this.address?.city || '',
+      state: this.address?.state || '',
+      postalCode: this.address?.postalCode || '',
+      countryCode: this.address?.countryCode || 'IN',
+    },
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

@@ -418,7 +418,125 @@ describe('Authentication API', () => {
     assert.equal(response.body.data.user.email, 'me@example.com');
     assert.equal(response.body.data.user.name, 'Me User');
     assert.equal(response.body.data.user.role, 'customer');
+    assert.equal(response.body.data.user.phone, '');
+    assert.equal(response.body.data.user.alternateContact, '');
+    assert.equal(response.body.data.user.address.countryCode, 'IN');
     assert.equal(JSON.stringify(response.body).includes('password'), false);
+  });
+
+  it('updates the current user profile including contact details and delivery address', async () => {
+    await register({ email: 'profile@example.com', name: 'Profile User' });
+    const loginResponse = await login('profile@example.com', VALID_PASSWORD);
+    const cookies = cookiesFrom(loginResponse);
+
+    const updateResponse = await api('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: { ...unsafeHeaders, 'x-csrf-token': cookies[env.csrfCookieName] },
+      cookies,
+      body: {
+        name: 'Updated Name',
+        email: 'updated.profile@example.com',
+        phone: '+91 98765 43210',
+        alternateContact: 'WhatsApp +91 98765 43210',
+        address: {
+          addressLine1: '12 Lake View Road',
+          addressLine2: 'Near Central Park',
+          city: 'Chennai',
+          state: 'Tamil Nadu',
+          postalCode: '600001',
+          countryCode: 'in',
+        },
+      },
+    });
+
+    assert.equal(updateResponse.status, 200);
+    assert.equal(updateResponse.body.success, true);
+    assert.equal(updateResponse.body.data.user.name, 'Updated Name');
+    assert.equal(updateResponse.body.data.user.email, 'updated.profile@example.com');
+    assert.equal(updateResponse.body.data.user.phone, '+91 98765 43210');
+    assert.equal(updateResponse.body.data.user.alternateContact, 'WhatsApp +91 98765 43210');
+    assert.deepEqual(updateResponse.body.data.user.address, {
+      addressLine1: '12 Lake View Road',
+      addressLine2: 'Near Central Park',
+      city: 'Chennai',
+      state: 'Tamil Nadu',
+      postalCode: '600001',
+      countryCode: 'IN',
+    });
+    assert.equal(updateResponse.body.data.user.role, 'customer');
+
+    const meResponse = await api('/api/v1/auth/me', { cookies });
+    assert.equal(meResponse.status, 200);
+    assert.equal(meResponse.body.data.user.email, 'updated.profile@example.com');
+    assert.equal(meResponse.body.data.user.phone, '+91 98765 43210');
+    assert.equal(meResponse.body.data.user.address.city, 'Chennai');
+  });
+
+  it('rejects role escalation, duplicate email, invalid phone, missing CSRF, and unauthenticated profile updates', async () => {
+    await register({ email: 'first@example.com', name: 'First User' });
+    await register({ email: 'second@example.com', name: 'Second User' });
+    const loginResponse = await login('first@example.com', VALID_PASSWORD);
+    const cookies = cookiesFrom(loginResponse);
+    const csrfHeaders = { ...unsafeHeaders, 'x-csrf-token': cookies[env.csrfCookieName] };
+
+    const roleAttempt = await api('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: csrfHeaders,
+      cookies,
+      body: {
+        name: 'First User',
+        email: 'first@example.com',
+        role: 'admin',
+      },
+    });
+    assert.equal(roleAttempt.status, 400);
+
+    const duplicateEmail = await api('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: csrfHeaders,
+      cookies,
+      body: {
+        name: 'First User',
+        email: 'SECOND@example.com',
+      },
+    });
+    assert.equal(duplicateEmail.status, 409);
+
+    const invalidPhone = await api('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: csrfHeaders,
+      cookies,
+      body: {
+        name: 'First User',
+        email: 'first@example.com',
+        phone: '123',
+      },
+    });
+    assert.equal(invalidPhone.status, 400);
+
+    const missingCsrf = await api('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: unsafeHeaders,
+      cookies,
+      body: {
+        name: 'First User',
+        email: 'first@example.com',
+      },
+    });
+    assert.equal(missingCsrf.status, 403);
+
+    const unauthenticated = await api('/api/v1/auth/me', {
+      method: 'PATCH',
+      headers: unsafeHeaders,
+      body: {
+        name: 'Guest',
+        email: 'guest@example.com',
+      },
+    });
+    assert.equal(unauthenticated.status, 401);
+
+    const stored = await User.findOne({ email: 'first@example.com' });
+    assert.equal(stored.role, 'customer');
   });
 
   it('denies a customer role through the authorization middleware', () => {

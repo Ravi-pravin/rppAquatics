@@ -1,30 +1,34 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/errors.js';
 import { createOrder } from '../api/orderApi.js';
 import FormMessage from '../components/FormMessage.jsx';
 import PageIntro from '../components/PageIntro.jsx';
+import { AuthContext } from '../context/authContext.js';
 import { useCart } from '../hooks/useCart.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { createIdempotencyKey } from '../utils/orderUtils.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatPrice } from '../utils/catalog.js';
 
-const INITIAL_ADDRESS = {
-  recipientName: '',
-  phone: '',
-  addressLine1: '',
-  addressLine2: '',
-  city: '',
-  state: '',
-  postalCode: '',
-  countryCode: 'IN',
-};
+const buildInitialAddress = (user) => ({
+  recipientName: user?.name || '',
+  phone: user?.phone || '',
+  addressLine1: user?.address?.addressLine1 || '',
+  addressLine2: user?.address?.addressLine2 || '',
+  city: user?.address?.city || '',
+  state: user?.address?.state || '',
+  postalCode: user?.address?.postalCode || '',
+  countryCode: user?.address?.countryCode || 'IN',
+});
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const auth = useContext(AuthContext);
+  const user = auth?.user;
   const { cart, isLoading, error: cartError, refreshCart } = useCart();
-  const [address, setAddress] = useState(INITIAL_ADDRESS);
+  const [draftAddress, setDraftAddress] = useState(null);
+  const address = draftAddress ?? buildInitialAddress(user);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const checkoutRequest = useRef(null);
@@ -37,7 +41,10 @@ export default function CheckoutPage() {
 
   const updateAddress = (event) => {
     const { name, value } = event.target;
-    setAddress((current) => ({ ...current, [name]: value }));
+    setDraftAddress((current) => ({
+      ...(current ?? buildInitialAddress(user)),
+      [name]: value,
+    }));
   };
 
   const submitCheckout = async (event) => {

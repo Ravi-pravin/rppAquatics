@@ -18,6 +18,8 @@ export const login = async ({ email, password }) => {
 
 export const getCurrentUser = () => apiClient.get('/auth/me');
 
+export const updateProfile = (profile) => apiClient.patch('/auth/me', profile);
+
 export const logout = async () => {
   try {
     return await apiClient.post('/auth/logout');

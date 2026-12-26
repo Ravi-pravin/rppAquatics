@@ -46,3 +46,44 @@ export const authenticateUser = async ({ email, password }) => {
 
   return user;
 };
+
+export const updateUserProfile = async (userId, { name, email, phone, alternateContact, address }) => {
+  const user = await User.findById(userId);
+  if (!user || !user.isActive) {
+    throw new ApiError(404, 'Account not found');
+  }
+
+  if (email !== user.email) {
+    const emailTaken = await User.exists({ email, _id: { $ne: user._id } });
+    if (emailTaken) {
+      throw new ApiError(409, 'An account with this email already exists');
+    }
+    user.email = email;
+  }
+
+  user.name = name;
+  user.phone = phone ?? '';
+  user.alternateContact = alternateContact ?? '';
+
+  if (address) {
+    user.address = {
+      addressLine1: address.addressLine1 || '',
+      addressLine2: address.addressLine2 || '',
+      city: address.city || '',
+      state: address.state || '',
+      postalCode: address.postalCode || '',
+      countryCode: address.countryCode || 'IN',
+    };
+  }
+
+  try {
+    await user.save();
+  } catch (error) {
+    if (error?.code === 11000) {
+      throw new ApiError(409, 'An account with this email already exists');
+    }
+    throw error;
+  }
+
+  return user.toSafeObject();
+};

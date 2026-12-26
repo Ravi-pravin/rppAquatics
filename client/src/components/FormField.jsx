@@ -12,6 +12,8 @@ export default function FormField({
   required = false,
   minLength,
   maxLength,
+  placeholder,
+  pattern,
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
@@ -30,6 +32,8 @@ export default function FormField({
       required={required}
       minLength={minLength}
       maxLength={maxLength}
+      placeholder={placeholder}
+      pattern={pattern}
       aria-invalid={Boolean(error)}
       aria-describedby={errorId}
     />
