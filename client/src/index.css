@@ -69,6 +69,14 @@ body {
   line-height: 1.6;
 }
 
+img,
+video {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
 a {
   color: var(--emerald);
 }
