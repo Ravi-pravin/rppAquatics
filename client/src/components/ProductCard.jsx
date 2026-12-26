@@ -7,6 +7,7 @@ export default function ProductCard({ product, categoryName }) {
   const image = product?.images?.[0];
   const price = getProductPrice(product);
   const stock = getStockLabel(product);
+  const description = product?.description?.trim();
 
   return (
     <article className="product-card">
@@ -34,17 +35,20 @@ export default function ProductCard({ product, categoryName }) {
         <h3 className="product-card-title">
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
         </h3>
+        {description ? <p className="product-card-description">{description}</p> : null}
 
-        <div className="product-price-row" aria-label="Price">
-          <span className="product-price-current">{formatPrice(price.current)}</span>
-          {price.hasDiscount ? (
-            <span className="product-price-original">{formatPrice(price.original)}</span>
-          ) : null}
+        <div className="product-card-meta-row">
+          <div className="product-price-row" aria-label="Price">
+            <span className="product-price-current">{formatPrice(price.current)}</span>
+            {price.hasDiscount ? (
+              <span className="product-price-original">{formatPrice(price.original)}</span>
+            ) : null}
+          </div>
+          <p className={`product-stock ${stock.inStock ? 'is-in-stock' : 'is-out-of-stock'}`}>
+            {stock.label}
+          </p>
         </div>
 
-        <p className={`product-stock ${stock.inStock ? 'is-in-stock' : 'is-out-of-stock'}`}>
-          {stock.label}
-        </p>
         <AddToCartButton product={product} />
       </div>
     </article>
