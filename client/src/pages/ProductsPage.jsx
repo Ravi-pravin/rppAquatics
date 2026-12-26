@@ -77,8 +77,7 @@ export default function ProductsPage() {
 
     const unresolvedSlugs = categoryTokens.filter((token) => {
       if (OBJECT_ID_PATTERN.test(token)) return false;
-      const inList = categories.some((category) => category.slug === token);
-      return !inList;
+      return !categories.some((category) => category.slug === token);
     });
 
     if (unresolvedSlugs.length === 0) return undefined;
@@ -90,7 +89,11 @@ export default function ProductsPage() {
       unresolvedSlugs.map(async (slug) => {
         try {
           const category = await getCategoryBySlug(slug);
-          return { slug, category, error: category ? null : 'The selected category could not be found.' };
+          return {
+            slug,
+            category,
+            error: category ? null : 'The selected category could not be found.',
+          };
         } catch (loadError) {
           return {
             slug,
@@ -227,9 +230,14 @@ export default function ProductsPage() {
     [categories]
   );
 
-  const hasActiveFilters = Boolean(
-    filters.search || filters.category || filters.featured || filters.inStock || filters.sort !== '-createdAt'
-  );
+  const activeFilterCount =
+    selectedCategories.length +
+    (filters.search ? 1 : 0) +
+    (filters.featured === 'true' ? 1 : 0) +
+    (filters.inStock ? 1 : 0) +
+    (filters.sort !== '-createdAt' ? 1 : 0);
+
+  const hasActiveFilters = activeFilterCount > 0 || Boolean(filters.category);
   const productCount = pagination?.total ?? products.length;
   const productCountLabel = `${productCount} product${productCount === 1 ? '' : 's'} found`;
 
@@ -259,10 +267,6 @@ export default function ProductsPage() {
     setSearchParams(new URLSearchParams());
   };
 
-  const hasRemovableChips = Boolean(
-    selectedCategories.length > 0 || filters.search || filters.featured || filters.inStock
-  );
-
   return (
     <div className="container">
       {singleSelectedCategory ? (
@@ -284,164 +288,142 @@ export default function ProductsPage() {
       />
 
       <section className="catalog-layout" aria-label="Product catalog">
-        <div className="catalog-filters card">
-          <div className="catalog-filters-header">
-            <h2>Filter products</h2>
-            {hasActiveFilters ? (
-              <button type="button" className="text-button" onClick={clearFilters}>
-                Clear filters
-              </button>
-            ) : null}
-          </div>
-
-          <div className="catalog-filter-grid">
-            <label className="filter-field" htmlFor="product-search">
-              <span>Search</span>
+        <div className="filter-bar" aria-label="Product filters">
+          <div className="filter-bar-top">
+            <label className="filter-search-pill" htmlFor="product-search">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <span className="sr-only">Search products</span>
               <input
                 id="product-search"
                 type="search"
                 name="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search products"
+                placeholder="Search fish, plants, shrimp, food, accessories..."
                 autoComplete="off"
               />
-            </label>
-
-            <label className="filter-field" htmlFor="product-sort">
-              <span>Sort by</span>
-              <select
-                id="product-sort"
-                name="sort"
-                value={filters.sort}
-                onChange={(event) => updateFilters({ sort: event.target.value })}
-              >
-                {PRODUCT_SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="filter-field" htmlFor="product-featured">
-              <span>Featured</span>
-              <select
-                id="product-featured"
-                name="featured"
-                value={filters.featured}
-                onChange={(event) => updateFilters({ featured: event.target.value })}
-              >
-                <option value="">All products</option>
-                <option value="true">Featured only</option>
-              </select>
-            </label>
-
-            <label className="filter-field" htmlFor="product-stock">
-              <span>Availability</span>
-              <select
-                id="product-stock"
-                name="inStock"
-                value={filters.inStock}
-                onChange={(event) => updateFilters({ inStock: event.target.value })}
-              >
-                <option value="">Any availability</option>
-                <option value="true">In stock</option>
-                <option value="false">Out of stock</option>
-              </select>
-            </label>
-          </div>
-
-          {categories.length > 0 ? (
-            <div className="filter-tags-section">
-              <span className="filter-tags-label">Category tags (select one or more)</span>
-              <div className="filter-tag-group" role="group" aria-label="Category filter tags">
+              {searchInput ? (
                 <button
                   type="button"
-                  className={selectedCategories.length === 0 ? 'filter-tag is-selected' : 'filter-tag'}
-                  aria-pressed={selectedCategories.length === 0}
-                  onClick={() => updateFilters({ category: '' })}
-                >
-                  All categories
-                </button>
-                {categories.map((category) => {
-                  const isSelected = selectedCategoryIds.has(category.id);
-                  return (
-                    <button
-                      key={category.id}
-                      type="button"
-                      className={isSelected ? 'filter-tag is-selected' : 'filter-tag'}
-                      aria-pressed={isSelected}
-                      onClick={() => toggleCategoryTag(category)}
-                    >
-                      <span>{category.name}</span>
-                      <span className="filter-tag-indicator" aria-hidden="true">
-                        {isSelected ? '×' : '+'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {hasRemovableChips ? (
-            <div className="active-filter-tags" aria-label="Active filters">
-              <span className="active-filter-tags-label">Active tags:</span>
-              {selectedCategories.map((category) => (
-                <button
-                  key={category.id}
-                  type="button"
-                  className="active-filter-chip"
-                  onClick={() => toggleCategoryTag(category)}
-                  aria-label={`Remove ${category.name} filter`}
-                >
-                  <span>{category.name}</span>
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              ))}
-              {filters.search ? (
-                <button
-                  type="button"
-                  className="active-filter-chip"
+                  className="filter-search-clear"
+                  aria-label="Clear search"
                   onClick={() => {
                     setSearchInput('');
                     updateFilters({ search: '' });
                   }}
-                  aria-label="Remove search filter"
                 >
-                  <span>Search: {filters.search}</span>
-                  <span aria-hidden="true">&times;</span>
+                  &times;
                 </button>
               ) : null}
-              {filters.featured === 'true' ? (
-                <button
-                  type="button"
-                  className="active-filter-chip"
-                  onClick={() => updateFilters({ featured: '' })}
-                  aria-label="Remove featured filter"
-                >
-                  <span>Featured only</span>
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              ) : null}
-              {filters.inStock ? (
-                <button
-                  type="button"
-                  className="active-filter-chip"
-                  onClick={() => updateFilters({ inStock: '' })}
-                  aria-label="Remove availability filter"
-                >
-                  <span>{filters.inStock === 'true' ? 'In stock' : 'Out of stock'}</span>
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+            </label>
 
-          {categoriesError ? <p className="form-message form-message-error">{categoriesError}</p> : null}
+            <div className="filter-bar-actions">
+              <label className="filter-sort-pill" htmlFor="product-sort">
+                <span className="filter-sort-label">Sort</span>
+                <select
+                  id="product-sort"
+                  name="sort"
+                  value={filters.sort}
+                  onChange={(event) => updateFilters({ sort: event.target.value })}
+                >
+                  {PRODUCT_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                type="button"
+                className="button button-secondary filter-clear-btn"
+                onClick={clearFilters}
+                disabled={!hasActiveFilters}
+              >
+                {activeFilterCount > 0 ? `Clear filters (${activeFilterCount})` : 'Clear filters'}
+              </button>
+            </div>
+          </div>
+
+          <div className="filter-tag-rail" role="group" aria-label="Filter tags">
+            <button
+              type="button"
+              className={selectedCategories.length === 0 ? 'filter-tag is-selected' : 'filter-tag'}
+              aria-pressed={selectedCategories.length === 0}
+              onClick={() => updateFilters({ category: '' })}
+            >
+              All
+            </button>
+
+            {categories.map((category) => {
+              const isSelected = selectedCategoryIds.has(category.id);
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  className={isSelected ? 'filter-tag is-selected' : 'filter-tag'}
+                  aria-pressed={isSelected}
+                  onClick={() => toggleCategoryTag(category)}
+                >
+                  <span>{category.name}</span>
+                  <span className="filter-tag-indicator" aria-hidden="true">
+                    {isSelected ? '×' : '+'}
+                  </span>
+                </button>
+              );
+            })}
+
+            <span className="filter-tag-divider" aria-hidden="true" />
+
+            <button
+              type="button"
+              className={filters.featured === 'true' ? 'filter-tag is-selected' : 'filter-tag'}
+              aria-pressed={filters.featured === 'true'}
+              onClick={() =>
+                updateFilters({ featured: filters.featured === 'true' ? '' : 'true' })
+              }
+            >
+              <span>Featured</span>
+              <span className="filter-tag-indicator" aria-hidden="true">
+                {filters.featured === 'true' ? '×' : '+'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={filters.inStock === 'true' ? 'filter-tag is-selected' : 'filter-tag'}
+              aria-pressed={filters.inStock === 'true'}
+              onClick={() =>
+                updateFilters({ inStock: filters.inStock === 'true' ? '' : 'true' })
+              }
+            >
+              <span>In stock</span>
+              <span className="filter-tag-indicator" aria-hidden="true">
+                {filters.inStock === 'true' ? '×' : '+'}
+              </span>
+            </button>
+          </div>
+
+          {categoriesError ? (
+            <p className="form-message form-message-error">{categoriesError}</p>
+          ) : null}
           {categoryError ? (
-            <p className="form-message form-message-error" role="alert">{categoryError}</p>
+            <p className="form-message form-message-error" role="alert">
+              {categoryError}
+            </p>
           ) : null}
         </div>
 
@@ -452,8 +434,7 @@ export default function ProductsPage() {
             </p>
             {selectedCategories.length > 0 ? (
               <p className="catalog-active-filter">
-                {selectedCategories.length === 1 ? 'Category: ' : 'Categories: '}
-                {selectedCategories.map((category) => category.name).join(', ')}
+                {selectedCategories.map((category) => category.name).join(' · ')}
               </p>
             ) : null}
           </div>
@@ -471,7 +452,7 @@ export default function ProductsPage() {
               <h2>No products found</h2>
               <p className="muted">
                 {hasActiveFilters
-                  ? 'Try adjusting your search or filters to see more results.'
+                  ? 'Try adjusting your search or filter tags to see more results.'
                   : 'Products will appear here once they are available.'}
               </p>
               {hasActiveFilters ? (

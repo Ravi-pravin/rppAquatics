@@ -184,7 +184,7 @@ describe('category navigation', () => {
     expect(screen.getByText('/products?category=does-not-exist')).toBeTruthy();
   });
 
-  it('allows selecting multiple category tags and removing individual active filter chips', async () => {
+  it('allows selecting multiple category and quick filter tags and clearing all filters with the Clear filters button', async () => {
     mocks.listProducts.mockImplementation(async (params) => {
       const selected = String(params.category || '').split(',').filter(Boolean);
       const products = [];
@@ -221,14 +221,22 @@ describe('category navigation', () => {
       );
     });
 
-    expect(screen.getByRole('button', { name: 'Remove Fish filter' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Remove Fish Food filter' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Fish filter' }));
+    const featuredTag = screen.getByRole('button', { name: 'Featured' });
+    fireEvent.click(featuredTag);
 
     await waitFor(() => {
+      expect(mocks.listProducts).toHaveBeenCalledWith(
+        expect.objectContaining({ category: 'fish,fish-food', featured: 'true' })
+      );
+    });
+
+    const clearButton = screen.getByRole('button', { name: 'Clear filters (3)' });
+    fireEvent.click(clearButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('/products')).toBeTruthy();
       expect(mocks.listProducts).toHaveBeenLastCalledWith(
-        expect.objectContaining({ category: 'fish-food' })
+        expect.objectContaining({ category: undefined, featured: undefined })
       );
     });
   });
