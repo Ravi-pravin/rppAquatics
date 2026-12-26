@@ -230,7 +230,16 @@ describe('category navigation', () => {
       );
     });
 
-    const clearButton = screen.getByRole('button', { name: 'Clear filters (3)' });
+    fireEvent.click(screen.getByRole('button', { name: /Sort products:/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Price: low to high' }));
+
+    await waitFor(() => {
+      expect(mocks.listProducts).toHaveBeenCalledWith(
+        expect.objectContaining({ category: 'fish,fish-food', featured: 'true', sort: 'price' })
+      );
+    });
+
+    const clearButton = screen.getByRole('button', { name: 'Clear filters (4)' });
     fireEvent.click(clearButton);
 
     await waitFor(() => {

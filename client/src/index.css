@@ -984,37 +984,97 @@ button:disabled {
   gap: 0.6rem;
 }
 
+.filter-sort-dropdown {
+  position: relative;
+}
+
 .filter-sort-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 44px;
-  padding: 0.3rem 0.9rem;
+  padding: 0.35rem 0.95rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bg);
-  color: var(--text-muted);
+  color: var(--forest-dark);
+  font: inherit;
   font-size: 0.88rem;
   font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
-.filter-sort-pill:focus-within {
+.filter-sort-pill:hover,
+.filter-sort-pill:focus-visible,
+.filter-sort-pill.is-open {
   border-color: var(--emerald);
+  background: var(--white);
   box-shadow: 0 0 0 3px rgba(34, 122, 86, 0.14);
 }
 
 .filter-sort-label {
   color: var(--text-muted);
+  font-weight: 500;
 }
 
-.filter-sort-pill select {
-  border: 0;
-  background: transparent;
+.filter-sort-value {
   color: var(--forest-dark);
+}
+
+.filter-sort-chevron {
+  color: var(--forest);
+  transition: transform 160ms ease;
+}
+
+.filter-sort-pill.is-open .filter-sort-chevron {
+  transform: rotate(180deg);
+}
+
+.filter-sort-menu {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 30;
+  min-width: 215px;
+  margin: 0;
+  padding: 0.4rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+}
+
+.filter-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
   font: inherit;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
   cursor: pointer;
-  outline: none;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.filter-sort-option:hover,
+.filter-sort-option:focus-visible {
+  background: var(--bg-soft);
+  color: var(--forest);
+}
+
+.filter-sort-option.is-selected {
+  background: var(--sage-light);
+  color: var(--forest-dark);
+  font-weight: 600;
 }
 
 .filter-clear-btn {
