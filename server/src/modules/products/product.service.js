@@ -120,16 +120,44 @@ const toProductResponse = (product) =>
 
 const resolveCategoryFilter = async (category) => {
   if (!category) return null;
-  if (mongoose.isValidObjectId(category)) return category;
 
-  const matchedCategory = await Category.findOne({
-    slug: category,
-    isActive: true,
-  }).select('_id');
-  if (!matchedCategory) {
-    throw new ApiError(404, 'Category not found');
+  const tokens = String(category)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) return null;
+
+  const objectIdTokens = [];
+  const slugTokens = [];
+  for (const token of tokens) {
+    if (mongoose.isValidObjectId(token)) {
+      objectIdTokens.push(new mongoose.Types.ObjectId(token));
+    } else {
+      slugTokens.push(token);
+    }
   }
-  return matchedCategory._id;
+
+  let slugIds = [];
+  if (slugTokens.length > 0) {
+    const matchedCategories = await Category.find({
+      slug: { $in: slugTokens },
+      isActive: true,
+    }).select('_id slug');
+
+    const matchedSlugSet = new Set(matchedCategories.map((item) => item.slug));
+    if (slugTokens.some((slug) => !matchedSlugSet.has(slug))) {
+      throw new ApiError(404, 'Category not found');
+    }
+    slugIds = matchedCategories.map((item) => item._id);
+  }
+
+  const allIds = [...objectIdTokens, ...slugIds];
+  if (allIds.length === 1) {
+    return allIds[0];
+  }
+
+  return { $in: allIds };
 };
 
 const buildListFilter = async (query) => {

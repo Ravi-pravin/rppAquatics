@@ -971,6 +971,106 @@ button:disabled {
   margin: 1rem 0 0;
 }
 
+.filter-tags-section {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.filter-tags-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--forest-dark);
+}
+
+.filter-tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.3rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--forest);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.filter-tag:hover,
+.filter-tag:focus-visible {
+  border-color: var(--emerald);
+  background: var(--bg-sage);
+}
+
+.filter-tag.is-selected {
+  border-color: var(--emerald);
+  background: var(--emerald);
+  color: var(--white);
+  font-weight: 600;
+}
+
+.filter-tag.is-selected:hover,
+.filter-tag.is-selected:focus-visible {
+  background: var(--emerald-dark);
+  border-color: var(--emerald-dark);
+}
+
+.filter-tag-indicator {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.active-filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.95rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--line);
+}
+
+.active-filter-tags-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: 0.2rem;
+}
+
+.active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.72rem;
+  border: 1px solid rgba(34, 122, 86, 0.3);
+  border-radius: 999px;
+  background: var(--sage-light);
+  color: var(--forest-dark);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.active-filter-chip:hover,
+.active-filter-chip:focus-visible {
+  background: #d3e6d6;
+  border-color: var(--forest);
+}
+
 .catalog-results-header {
   display: flex;
   flex-wrap: wrap;

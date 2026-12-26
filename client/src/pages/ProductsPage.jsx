@@ -11,21 +11,28 @@ import { APP_NAME } from '../utils/constants.js';
 import {
   PRODUCT_SORT_OPTIONS,
   buildProductSearchParams,
+  parseCategoryFilterTokens,
   parseProductFilters,
+  serializeCategoryFilterTokens,
 } from '../utils/catalog.js';
 
 const EMPTY_PRODUCTS = [];
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 
 export default function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => parseProductFilters(searchParams), [searchParams]);
+  const categoryTokens = useMemo(
+    () => parseCategoryFilterTokens(filters.category),
+    [filters.category]
+  );
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const [prevSearch, setPrevSearch] = useState(filters.search);
   const [categories, setCategories] = useState([]);
   const [categoriesError, setCategoriesError] = useState('');
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
-  const [resolvedSlugCategory, setResolvedSlugCategory] = useState(null);
+  const [resolvedSlugCategories, setResolvedSlugCategories] = useState({});
   const [categoryLookupError, setCategoryLookupError] = useState(null);
   const [products, setProducts] = useState(EMPTY_PRODUCTS);
   const [pagination, setPagination] = useState(null);
@@ -66,70 +73,95 @@ export default function ProductsPage() {
   }, []);
 
   useEffect(() => {
-    if (!filters.category || !categoriesLoaded) return undefined;
+    if (categoryTokens.length === 0 || !categoriesLoaded) return undefined;
+
+    const unresolvedSlugs = categoryTokens.filter((token) => {
+      if (OBJECT_ID_PATTERN.test(token)) return false;
+      const inList = categories.some((category) => category.slug === token);
+      return !inList;
+    });
+
+    if (unresolvedSlugs.length === 0) return undefined;
 
     let isActive = true;
-    const rawCategory = filters.category;
-    const objectIdCategory = /^[0-9a-fA-F]{24}$/.test(rawCategory);
-    const categoryFromList = categories.find((category) =>
-      objectIdCategory ? category.id === rawCategory : category.slug === rawCategory
-    );
+    const filterKey = filters.category;
 
-    if (categoryFromList || objectIdCategory) return undefined;
-
-    getCategoryBySlug(rawCategory)
-      .then((category) => {
-        if (!isActive) return;
-        if (category) {
-          setResolvedSlugCategory({ identifier: rawCategory, category });
-          setCategoryLookupError(null);
-        } else {
-          setResolvedSlugCategory(null);
-          setCategoryLookupError({
-            identifier: rawCategory,
-            message: 'The selected category could not be found.',
-          });
+    Promise.all(
+      unresolvedSlugs.map(async (slug) => {
+        try {
+          const category = await getCategoryBySlug(slug);
+          return { slug, category, error: category ? null : 'The selected category could not be found.' };
+        } catch (loadError) {
+          return {
+            slug,
+            category: null,
+            error: getApiErrorMessage(loadError, 'The selected category could not be found.'),
+          };
         }
       })
-      .catch((loadError) => {
-        if (!isActive) return;
-        setResolvedSlugCategory(null);
-        setCategoryLookupError({
-          identifier: rawCategory,
-          message: getApiErrorMessage(loadError, 'The selected category could not be found.'),
-        });
-      });
+    ).then((results) => {
+      if (!isActive) return;
+
+      const resolvedMap = {};
+      let firstError = null;
+      for (const item of results) {
+        if (item.category) {
+          resolvedMap[item.slug] = item.category;
+        } else if (!firstError) {
+          firstError = item.error;
+        }
+      }
+
+      if (Object.keys(resolvedMap).length > 0) {
+        setResolvedSlugCategories((current) => ({ ...current, ...resolvedMap }));
+      }
+
+      setCategoryLookupError(firstError ? { filterKey, message: firstError } : null);
+    });
 
     return () => {
       isActive = false;
     };
-  }, [categories, categoriesLoaded, filters.category]);
+  }, [categories, categoriesLoaded, categoryTokens, filters.category]);
 
-  const selectedCategory = useMemo(() => {
-    if (!filters.category) return null;
-    const objectIdCategory = /^[0-9a-fA-F]{24}$/.test(filters.category);
-    const categoryFromList = categories.find((category) =>
-      objectIdCategory ? category.id === filters.category : category.slug === filters.category
-    );
-    if (categoryFromList) return categoryFromList;
-    if (
-      resolvedSlugCategory?.identifier === filters.category
-    ) {
-      return resolvedSlugCategory.category;
+  const selectedCategories = useMemo(() => {
+    const resolved = [];
+    const seenIds = new Set();
+
+    for (const token of categoryTokens) {
+      const isObjectId = OBJECT_ID_PATTERN.test(token);
+      const found =
+        categories.find((category) => (isObjectId ? category.id === token : category.slug === token)) ||
+        (!isObjectId ? resolvedSlugCategories[token] : null);
+
+      if (found && !seenIds.has(found.id)) {
+        seenIds.add(found.id);
+        resolved.push(found);
+      }
     }
-    return null;
-  }, [categories, filters.category, resolvedSlugCategory]);
+
+    return resolved;
+  }, [categories, categoryTokens, resolvedSlugCategories]);
+
+  const selectedCategoryIds = useMemo(
+    () => new Set(selectedCategories.map((category) => category.id)),
+    [selectedCategories]
+  );
+
+  const singleSelectedCategory = selectedCategories.length === 1 ? selectedCategories[0] : null;
 
   const categoryError = useMemo(() => {
-    if (!filters.category || !categoriesLoaded) return '';
-    if (/^[0-9a-fA-F]{24}$/.test(filters.category)) {
-      const exists = categories.some((category) => category.id === filters.category);
-      return exists ? '' : 'The selected category is no longer available.';
+    if (categoryTokens.length === 0 || !categoriesLoaded) return '';
+    for (const token of categoryTokens) {
+      if (OBJECT_ID_PATTERN.test(token)) {
+        const exists = categories.some((category) => category.id === token);
+        if (!exists) return 'The selected category is no longer available.';
+      }
     }
-    return categoryLookupError?.identifier === filters.category
+    return categoryLookupError?.filterKey === filters.category
       ? categoryLookupError.message
       : '';
-  }, [categories, categoriesLoaded, categoryLookupError, filters.category]);
+  }, [categories, categoriesLoaded, categoryLookupError, categoryTokens, filters.category]);
 
   useEffect(() => {
     if (searchInput === filters.search) {
@@ -206,6 +238,17 @@ export default function ProductsPage() {
     setSearchParams(next);
   };
 
+  const toggleCategoryTag = (category) => {
+    const isCurrentlySelected = selectedCategoryIds.has(category.id);
+    const nextSlugs = isCurrentlySelected
+      ? selectedCategories
+          .filter((item) => item.id !== category.id)
+          .map((item) => item.slug)
+      : [...selectedCategories.map((item) => item.slug), category.slug];
+
+    updateFilters({ category: serializeCategoryFilterTokens(nextSlugs) });
+  };
+
   const handlePageChange = (page) => {
     const next = buildProductSearchParams({ ...filters, page });
     setSearchParams(next);
@@ -216,22 +259,26 @@ export default function ProductsPage() {
     setSearchParams(new URLSearchParams());
   };
 
+  const hasRemovableChips = Boolean(
+    selectedCategories.length > 0 || filters.search || filters.featured || filters.inStock
+  );
+
   return (
     <div className="container">
-      {selectedCategory ? (
+      {singleSelectedCategory ? (
         <nav className="catalog-breadcrumb" aria-label="Breadcrumb">
           <Link to="/">Home</Link>
           <span aria-hidden="true">/</span>
           <Link to="/products">Categories</Link>
           <span aria-hidden="true">/</span>
-          <span aria-current="page">{selectedCategory.name}</span>
+          <span aria-current="page">{singleSelectedCategory.name}</span>
         </nav>
       ) : null}
       <PageIntro
         eyebrow="Catalog"
-        title={selectedCategory?.name || 'Products'}
+        title={singleSelectedCategory?.name || 'Products'}
         description={
-          selectedCategory?.description ||
+          singleSelectedCategory?.description ||
           'Explore aquatic plants, supplies, and essentials for a thriving tank.'
         }
       />
@@ -259,23 +306,6 @@ export default function ProductsPage() {
                 placeholder="Search products"
                 autoComplete="off"
               />
-            </label>
-
-            <label className="filter-field" htmlFor="product-category">
-              <span>Category</span>
-              <select
-                id="product-category"
-                name="category"
-                value={selectedCategory?.id || (/^[0-9a-fA-F]{24}$/.test(filters.category) ? filters.category : '')}
-                onChange={(event) => updateFilters({ category: event.target.value })}
-              >
-                <option value="">All categories</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
             </label>
 
             <label className="filter-field" htmlFor="product-sort">
@@ -322,6 +352,93 @@ export default function ProductsPage() {
             </label>
           </div>
 
+          {categories.length > 0 ? (
+            <div className="filter-tags-section">
+              <span className="filter-tags-label">Category tags (select one or more)</span>
+              <div className="filter-tag-group" role="group" aria-label="Category filter tags">
+                <button
+                  type="button"
+                  className={selectedCategories.length === 0 ? 'filter-tag is-selected' : 'filter-tag'}
+                  aria-pressed={selectedCategories.length === 0}
+                  onClick={() => updateFilters({ category: '' })}
+                >
+                  All categories
+                </button>
+                {categories.map((category) => {
+                  const isSelected = selectedCategoryIds.has(category.id);
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      className={isSelected ? 'filter-tag is-selected' : 'filter-tag'}
+                      aria-pressed={isSelected}
+                      onClick={() => toggleCategoryTag(category)}
+                    >
+                      <span>{category.name}</span>
+                      <span className="filter-tag-indicator" aria-hidden="true">
+                        {isSelected ? '×' : '+'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {hasRemovableChips ? (
+            <div className="active-filter-tags" aria-label="Active filters">
+              <span className="active-filter-tags-label">Active tags:</span>
+              {selectedCategories.map((category) => (
+                <button
+                  key={category.id}
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => toggleCategoryTag(category)}
+                  aria-label={`Remove ${category.name} filter`}
+                >
+                  <span>{category.name}</span>
+                  <span aria-hidden="true">&times;</span>
+                </button>
+              ))}
+              {filters.search ? (
+                <button
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => {
+                    setSearchInput('');
+                    updateFilters({ search: '' });
+                  }}
+                  aria-label="Remove search filter"
+                >
+                  <span>Search: {filters.search}</span>
+                  <span aria-hidden="true">&times;</span>
+                </button>
+              ) : null}
+              {filters.featured === 'true' ? (
+                <button
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => updateFilters({ featured: '' })}
+                  aria-label="Remove featured filter"
+                >
+                  <span>Featured only</span>
+                  <span aria-hidden="true">&times;</span>
+                </button>
+              ) : null}
+              {filters.inStock ? (
+                <button
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => updateFilters({ inStock: '' })}
+                  aria-label="Remove availability filter"
+                >
+                  <span>{filters.inStock === 'true' ? 'In stock' : 'Out of stock'}</span>
+                  <span aria-hidden="true">&times;</span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           {categoriesError ? <p className="form-message form-message-error">{categoriesError}</p> : null}
           {categoryError ? (
             <p className="form-message form-message-error" role="alert">{categoryError}</p>
@@ -333,7 +450,12 @@ export default function ProductsPage() {
             <p className="muted" aria-live="polite">
               {isLoading ? 'Loading products...' : productCountLabel}
             </p>
-            {selectedCategory ? <p className="catalog-active-filter">Category: {selectedCategory.name}</p> : null}
+            {selectedCategories.length > 0 ? (
+              <p className="catalog-active-filter">
+                {selectedCategories.length === 1 ? 'Category: ' : 'Categories: '}
+                {selectedCategories.map((category) => category.name).join(', ')}
+              </p>
+            ) : null}
           </div>
 
           {error ? <p className="form-message form-message-error" role="alert">{error}</p> : null}

@@ -58,14 +58,34 @@ const normalizePositiveInteger = (value, fallback) => {
   return parsed;
 };
 
+export const parseCategoryFilterTokens = (categoryParam) => {
+  if (typeof categoryParam !== 'string' || !categoryParam.trim()) return [];
+  const seen = new Set();
+  const tokens = [];
+  for (const raw of categoryParam.split(',')) {
+    const token = raw.trim();
+    if (token && !seen.has(token)) {
+      seen.add(token);
+      tokens.push(token);
+    }
+  }
+  return tokens;
+};
+
+export const serializeCategoryFilterTokens = (tokens) =>
+  Array.from(new Set(tokens.map((token) => String(token).trim()).filter(Boolean))).join(',');
+
 export const parseProductFilters = (searchParams) => {
   const rawSort = searchParams.get('sort') || DEFAULT_PRODUCT_FILTERS.sort;
   const rawFeatured = searchParams.get('featured') || '';
   const rawInStock = searchParams.get('inStock') || '';
+  const normalizedCategory = serializeCategoryFilterTokens(
+    parseCategoryFilterTokens(searchParams.get('category') || '')
+  );
 
   return {
     search: searchParams.get('search') || '',
-    category: searchParams.get('category') || '',
+    category: normalizedCategory,
     sort: ALLOWED_SORTS.has(rawSort) ? rawSort : DEFAULT_PRODUCT_FILTERS.sort,
     featured: ALLOWED_BOOLEAN_FILTERS.has(rawFeatured) ? rawFeatured : '',
     inStock: ALLOWED_BOOLEAN_FILTERS.has(rawInStock) ? rawInStock : '',

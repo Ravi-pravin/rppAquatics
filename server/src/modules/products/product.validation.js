@@ -202,14 +202,35 @@ const sortFields = new Set([
   '-updatedAt',
 ]);
 
+const singleCategoryTokenSchema = z.union([objectIdSchema, slugSchema]);
+
+const categoryFilterSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  )
+  .refine((tokens) => tokens.length >= 1 && tokens.length <= 20, {
+    message: 'Category filter must contain between 1 and 20 categories',
+  })
+  .refine(
+    (tokens) => tokens.every((token) => singleCategoryTokenSchema.safeParse(token).success),
+    {
+      message: 'Category filter contains an invalid category identifier',
+    }
+  )
+  .transform((tokens) => Array.from(new Set(tokens)).join(','));
+
 export const productListQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).optional().default(1),
     limit: z.coerce.number().int().min(1).max(50).optional().default(12),
     search: z.string().trim().max(120).optional().default(''),
-    category: z
-      .union([objectIdSchema, slugSchema])
-      .optional(),
+    category: categoryFilterSchema.optional(),
     featured: z.enum(['true', 'false']).optional(),
     inStock: z.enum(['true', 'false']).optional(),
     minPrice: z.coerce

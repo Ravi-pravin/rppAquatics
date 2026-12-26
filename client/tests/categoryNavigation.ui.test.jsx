@@ -183,4 +183,53 @@ describe('category navigation', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText('/products?category=does-not-exist')).toBeTruthy();
   });
+
+  it('allows selecting multiple category tags and removing individual active filter chips', async () => {
+    mocks.listProducts.mockImplementation(async (params) => {
+      const selected = String(params.category || '').split(',').filter(Boolean);
+      const products = [];
+      if (selected.length === 0 || selected.includes('fish')) products.push(fishProduct);
+      if (selected.length === 0 || selected.includes('fish-food')) products.push(fishFoodProduct);
+      return {
+        products,
+        pagination: { page: 1, limit: 12, total: products.length, totalPages: 1 },
+      };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/products']}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/products" element={<ProductsPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const fishTag = await screen.findByRole('button', { name: 'Fish' });
+    fireEvent.click(fishTag);
+
+    await waitFor(() => {
+      expect(mocks.listProducts).toHaveBeenCalledWith(expect.objectContaining({ category: 'fish' }));
+    });
+
+    const fishFoodTag = screen.getByRole('button', { name: 'Fish Food' });
+    fireEvent.click(fishFoodTag);
+
+    await waitFor(() => {
+      expect(mocks.listProducts).toHaveBeenCalledWith(
+        expect.objectContaining({ category: 'fish,fish-food' })
+      );
+    });
+
+    expect(screen.getByRole('button', { name: 'Remove Fish filter' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove Fish Food filter' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Fish filter' }));
+
+    await waitFor(() => {
+      expect(mocks.listProducts).toHaveBeenLastCalledWith(
+        expect.objectContaining({ category: 'fish-food' })
+      );
+    });
+  });
 });

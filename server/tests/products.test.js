@@ -659,4 +659,67 @@ describe('Product module', () => {
     });
     assert.equal(badDiscount.status, 400);
   });
+
+  it('filters products by multiple comma-separated category slugs and rejects invalid tokens', async () => {
+    const admin = await createUser({
+      name: 'Admin',
+      email: 'admin-multi-cat@example.com',
+      role: 'admin',
+    });
+
+    const fishCat = await adminRequest('/api/v1/categories', {
+      user: admin,
+      body: { name: 'Fish' },
+    });
+    const plantsCat = await adminRequest('/api/v1/categories', {
+      user: admin,
+      body: { name: 'Plants' },
+    });
+    const snailsCat = await adminRequest('/api/v1/categories', {
+      user: admin,
+      body: { name: 'Snails' },
+    });
+
+    assert.equal(fishCat.status, 201);
+    assert.equal(plantsCat.status, 201);
+    assert.equal(snailsCat.status, 201);
+
+    await adminRequest('/api/v1/products', {
+      user: admin,
+      body: makeProductPayload({
+        name: 'Betta',
+        sku: 'MULTI-FISH-1',
+        category: fishCat.body.data.category.id,
+      }),
+    });
+    await adminRequest('/api/v1/products', {
+      user: admin,
+      body: makeProductPayload({
+        name: 'Amazon Sword',
+        sku: 'MULTI-PLANT-1',
+        category: plantsCat.body.data.category.id,
+      }),
+    });
+    await adminRequest('/api/v1/products', {
+      user: admin,
+      body: makeProductPayload({
+        name: 'Apple Snail',
+        sku: 'MULTI-SNAIL-1',
+        category: snailsCat.body.data.category.id,
+      }),
+    });
+
+    const multi = await api('/api/v1/products?category=fish,plants&sort=name');
+    assert.equal(multi.status, 200);
+    assert.deepEqual(
+      multi.body.data.products.map((product) => product.name),
+      ['Amazon Sword', 'Betta']
+    );
+
+    const invalidToken = await api('/api/v1/products?category=fish,BAD%20SLUG!');
+    assert.equal(invalidToken.status, 400);
+
+    const unknownSlug = await api('/api/v1/products?category=fish,nonexistent-category');
+    assert.equal(unknownSlug.status, 404);
+  });
 });
