@@ -817,6 +817,42 @@ button:disabled {
   border-color: #c2413f;
 }
 
+.form-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form-field input.form-password-input {
+  padding-right: 5.25rem;
+}
+
+.form-password-toggle {
+  position: absolute;
+  right: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--forest);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.form-password-toggle:hover,
+.form-password-toggle:focus-visible {
+  background: var(--sage-light);
+  border-color: var(--emerald);
+  color: var(--forest-dark);
+}
+
 .form-field-error {
   margin: 0;
   color: #b42322;
