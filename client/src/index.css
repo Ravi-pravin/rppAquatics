@@ -1,7 +1,9 @@
 :root {
   color-scheme: light;
-  --font-display: 'DM Serif Display', Georgia, serif;
+  /* UI #1 — Deep Ocean Reef (Abyssal Navy & Bioluminescent Cyan) */
+  --font-display: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-body:
+    'Plus Jakarta Sans',
     'Inter',
     ui-sans-serif,
     system-ui,
@@ -14,28 +16,51 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 
-  /* Live storefront botanical palette */
-  --bg: #fbfaf6;
-  --bg-soft: #f2f6f0;
-  --bg-sage: #e9f1e8;
-  --sage-light: #e3eee4;
+  --bg: #f3f8fc;
+  --bg-soft: #e8f2f9;
+  --bg-sage: #dcecf7;
+  --sage-light: #d6eef9;
   --white: #ffffff;
-  --forest: #1f5a43;
-  --forest-dark: #184634;
-  --emerald: #227a56;
-  --emerald-dark: #1a6447;
-  --sage: #6f9a7f;
-  --eyebrow: #5e9f86;
-  --aqua: #2f9e99;
-  --mint: #9edfc8;
-  --text: #24342d;
-  --text-muted: #5d6e66;
-  --line: #d9e5da;
+  --forest: #0a2540;
+  --forest-dark: #06182b;
+  --emerald: #0284c7;
+  --emerald-dark: #0369a1;
+  --sage: #3888b0;
+  --eyebrow: #0284c7;
+  --aqua: #06b6d4;
+  --mint: #67e8f9;
+  --text: #0f253a;
+  --text-muted: #4b657d;
+  --line: #cfe0ee;
+
+  --header-bg: rgba(247, 251, 255, 0.9);
+  --header-shadow: 0 4px 24px rgba(10, 37, 64, 0.07);
+  --hero-bg:
+    radial-gradient(circle at 82% 24%, rgba(6, 182, 212, 0.36) 0%, rgba(6, 182, 212, 0) 48%),
+    radial-gradient(circle at 18% 82%, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 46%),
+    linear-gradient(125deg, #041527 0%, #092a49 52%, #0b4a6f 100%);
+  --hero-overlay: linear-gradient(
+    90deg,
+    rgba(4, 21, 39, 0.86) 0%,
+    rgba(7, 34, 62, 0.62) 48%,
+    rgba(11, 74, 111, 0.24) 100%
+  );
+  --deep-section-bg: linear-gradient(155deg, #071e36 0%, #0a2e52 55%, #0c4a6e 100%);
+  --trust-bar-bg: linear-gradient(180deg, #ffffff 0%, #eef6fc 100%);
+  --category-card-bg: #ffffff;
+  --placeholder-bg: linear-gradient(135deg, #d7ebf7 0%, #ecf6fc 100%);
+  --inspiration-bg: linear-gradient(140deg, #07223d 0%, #0b466b 55%, #0891b2 100%);
+  --footer-bg: #06182b;
+  --footer-accent: #67e8f9;
+  --focus-ring: 0 0 0 3px rgba(2, 132, 199, 0.18);
+  --accent-shadow: 0 6px 18px rgba(2, 132, 199, 0.26);
+  --secondary-border: rgba(10, 37, 64, 0.24);
+  --badge-shadow: 0 4px 14px rgba(10, 37, 64, 0.14);
 
   /* Semantic aliases used across pages & admin */
   --color-bg: var(--bg);
   --color-surface: var(--white);
-  --color-surface-translucent: rgba(255, 255, 255, 0.96);
+  --color-surface-translucent: rgba(255, 255, 255, 0.94);
   --color-surface-soft: var(--bg-soft);
   --color-text: var(--text);
   --color-muted: var(--text-muted);
@@ -44,11 +69,11 @@
   --color-accent-dark: var(--emerald-dark);
   --color-accent-soft: var(--sage-light);
 
-  --radius: 16px;
-  --radius-sm: 10px;
-  --radius-lg: 24px;
-  --shadow-sm: 0 10px 30px rgba(31, 90, 67, 0.08);
-  --shadow-md: 0 18px 40px rgba(31, 90, 67, 0.14);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-lg: 26px;
+  --shadow-sm: 0 8px 28px rgba(10, 37, 64, 0.07);
+  --shadow-md: 0 18px 42px rgba(10, 37, 64, 0.14);
   --shadow-card: var(--shadow-sm);
 }
 
@@ -133,7 +158,8 @@ h2 {
 .page-intro h1 {
   margin-bottom: 0.85rem;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   font-size: clamp(2.1rem, 4.5vw, 3.2rem);
   color: var(--forest);
 }
@@ -171,19 +197,20 @@ h2 {
 }
 
 .button-primary {
-  background: var(--emerald);
+  background: linear-gradient(135deg, var(--emerald) 0%, var(--aqua) 100%);
   color: var(--white);
+  box-shadow: var(--accent-shadow);
 }
 
 .button-primary:hover,
 .button-primary:focus-visible {
-  background: var(--emerald-dark);
+  background: linear-gradient(135deg, var(--emerald-dark) 0%, var(--emerald) 100%);
   color: var(--white);
   transform: translateY(-1px);
 }
 
 .button-secondary {
-  border-color: rgba(31, 90, 67, 0.28);
+  border-color: var(--secondary-border);
   background: var(--white);
   color: var(--forest);
 }
@@ -238,7 +265,7 @@ h2 {
 }
 
 .section-deep {
-  background: linear-gradient(180deg, #1e5a43 0%, #184736 100%);
+  background: var(--deep-section-bg);
   color: var(--white);
 }
 
@@ -263,7 +290,8 @@ h2 {
 .section-title {
   margin: 0 0 0.75rem;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   font-size: clamp(2rem, 4vw, 3.05rem);
   color: var(--forest);
   line-height: 1.12;
@@ -304,10 +332,7 @@ h2 {
   min-height: min(82vh, 740px);
   padding-block: clamp(4.5rem, 8vw, 6.5rem);
   overflow: hidden;
-  background:
-    radial-gradient(circle at 82% 28%, rgba(47, 158, 153, 0.34) 0%, rgba(47, 158, 153, 0) 48%),
-    radial-gradient(circle at 22% 85%, rgba(158, 223, 200, 0.16) 0%, rgba(158, 223, 200, 0) 45%),
-    linear-gradient(125deg, #132d23 0%, #1c4c39 50%, #195b49 100%);
+  background: var(--hero-bg);
   color: var(--white);
 }
 
@@ -328,12 +353,7 @@ h2 {
 .hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgba(16, 40, 32, 0.82) 0%,
-    rgba(16, 44, 38, 0.58) 44%,
-    rgba(16, 44, 38, 0.22) 100%
-  );
+  background: var(--hero-overlay);
 }
 
 .hero-content {
@@ -350,7 +370,8 @@ h2 {
 .hero-title {
   margin: 0 0 1.2rem;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   font-size: clamp(2.5rem, 6vw, 4.45rem);
   line-height: 1.06;
   color: var(--white);
@@ -400,7 +421,7 @@ h2 {
 
 /* ================= TRUST BAR ================= */
 .trust-bar {
-  background: linear-gradient(180deg, #ffffff 0%, #f6fbf9 100%);
+  background: var(--trust-bar-bg);
   border-bottom: 1px solid var(--line);
 }
 
@@ -441,7 +462,7 @@ h2 {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #fffdf9;
+  background: var(--category-card-bg);
   color: var(--text);
   text-decoration: none;
   box-shadow: var(--shadow-sm);
@@ -486,9 +507,10 @@ h2 {
   place-items: center;
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #dcebe0 0%, #edf5ee 100%);
+  background: var(--placeholder-bg);
   color: var(--forest);
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1.65rem;
   letter-spacing: 0.04em;
 }
@@ -504,8 +526,8 @@ h2 {
 .category-card h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 1.45rem;
+  font-weight: 600;
+  font-size: 1.38rem;
   color: var(--forest);
 }
 
@@ -548,15 +570,15 @@ h2 {
   height: 48px;
   margin-bottom: 1.15rem;
   border-radius: 14px;
-  background: rgba(158, 223, 200, 0.16);
+  background: rgba(103, 232, 249, 0.15);
   color: var(--mint);
 }
 
 .benefit-title {
   margin: 0 0 0.55rem;
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 1.35rem;
+  font-weight: 600;
+  font-size: 1.3rem;
   color: var(--white);
 }
 
@@ -582,7 +604,7 @@ h2 {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   aspect-ratio: 4 / 3.4;
-  background: linear-gradient(140deg, #1b4d3a 0%, #246f58 52%, #2f9e99 100%);
+  background: var(--inspiration-bg);
 }
 
 .inspiration-media img {
@@ -608,9 +630,7 @@ h2 {
   padding: 2rem;
   text-align: center;
   color: var(--white);
-  background:
-    radial-gradient(circle at 25% 25%, rgba(158, 223, 200, 0.22), transparent 55%),
-    linear-gradient(140deg, #194836 0%, #226b52 55%, #2b8b7f 100%);
+  background: var(--inspiration-bg);
 }
 
 .inspiration-fallback strong {
@@ -1233,7 +1253,7 @@ button:disabled {
 .filter-search-pill:focus-within {
   border-color: var(--emerald);
   background: var(--white);
-  box-shadow: 0 0 0 3px rgba(34, 122, 86, 0.14);
+  box-shadow: var(--focus-ring);
 }
 
 .filter-search-pill input {
@@ -1309,7 +1329,7 @@ button:disabled {
   background: var(--emerald);
   color: var(--white);
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(34, 122, 86, 0.22);
+  box-shadow: var(--accent-shadow);
 }
 
 .filter-tag.is-selected:hover,
@@ -1426,9 +1446,10 @@ button:disabled {
   place-items: center;
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #dcebe0 0%, #edf5ee 100%);
+  background: var(--placeholder-bg);
   color: var(--forest);
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1.55rem;
   letter-spacing: 0.06em;
 }
@@ -1445,10 +1466,11 @@ button:disabled {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.94);
   color: var(--forest);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  box-shadow: 0 4px 12px rgba(24, 70, 52, 0.12);
+  box-shadow: var(--badge-shadow);
+  backdrop-filter: blur(6px);
 }
 
 .product-card-body {
@@ -1471,9 +1493,9 @@ button:disabled {
 .product-card-title {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 1.2rem;
-  line-height: 1.2;
+  font-weight: 600;
+  font-size: 1.18rem;
+  line-height: 1.25;
   color: var(--forest);
 }
 

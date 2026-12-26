@@ -27,10 +27,10 @@
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--header-bg);
   border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 18px rgba(31, 90, 67, 0.05);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--header-shadow);
 }
 
 .nav-bar {
@@ -70,9 +70,10 @@
   background: linear-gradient(135deg, var(--forest) 0%, var(--emerald) 100%);
   color: var(--white);
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1.5rem;
   line-height: 1;
-  box-shadow: 0 6px 16px rgba(31, 90, 67, 0.18);
+  box-shadow: var(--accent-shadow);
   flex-shrink: 0;
 }
 
@@ -85,10 +86,10 @@
 
 .brand-name {
   font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 400;
+  font-size: 1.48rem;
+  font-weight: 700;
   color: var(--forest);
-  letter-spacing: 0.01em;
+  letter-spacing: -0.015em;
 }
 
 .brand-tagline {
@@ -310,7 +311,7 @@
 
 .nav-search-field:focus-within {
   border-color: var(--emerald);
-  box-shadow: 0 0 0 3px rgba(34, 122, 86, 0.14);
+  box-shadow: var(--focus-ring);
 }
 
 .nav-search-field input {
@@ -335,8 +336,8 @@
 
 /* ================= FOOTER ================= */
 .site-footer {
-  background: #1a3328;
-  color: rgba(242, 248, 244, 0.86);
+  background: var(--footer-bg);
+  color: rgba(235, 245, 255, 0.86);
   margin-top: auto;
 }
 
@@ -359,7 +360,7 @@
   height: 50px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(158, 223, 200, 0.32);
+  border: 2px solid rgba(103, 232, 249, 0.35);
   flex-shrink: 0;
 }
 
@@ -369,10 +370,11 @@
   width: 50px;
   height: 50px;
   border-radius: 50%;
-  background: rgba(158, 223, 200, 0.14);
-  border: 1px solid rgba(158, 223, 200, 0.35);
-  color: #9edfc8;
+  background: rgba(103, 232, 249, 0.14);
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  color: var(--footer-accent);
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1.4rem;
   flex-shrink: 0;
 }
@@ -380,6 +382,7 @@
 .footer-name {
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 700;
   font-size: 1.35rem;
   color: var(--white);
   line-height: 1.15;
@@ -387,7 +390,7 @@
 
 .footer-tagline {
   margin: 0.15rem 0 0;
-  color: #9edfc8;
+  color: var(--footer-accent);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.13em;
@@ -397,7 +400,7 @@
 .footer-about {
   margin: 0;
   max-width: 34ch;
-  color: rgba(235, 245, 240, 0.78);
+  color: rgba(235, 245, 255, 0.76);
   font-size: 0.94rem;
   line-height: 1.65;
 }
@@ -409,7 +412,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #9edfc8;
+  color: var(--footer-accent);
 }
 
 .footer-links {
@@ -422,7 +425,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  color: rgba(242, 248, 244, 0.86);
+  color: rgba(235, 245, 255, 0.86);
   text-decoration: none;
   font-size: 0.94rem;
   transition: color 150ms ease;
@@ -432,7 +435,7 @@
 .footer-links a:focus-visible,
 .footer-contact-line:hover,
 .footer-contact-line:focus-visible {
-  color: #9edfc8;
+  color: var(--footer-accent);
 }
 
 .footer-contact-list {
@@ -463,7 +466,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: #9edfc8;
+  color: var(--footer-accent);
   font-size: 0.88rem;
   font-weight: 600;
   text-decoration: none;
