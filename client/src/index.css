@@ -299,6 +299,7 @@ h2 {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 40%;
   display: block;
 }
 
@@ -433,15 +434,21 @@ h2 {
 }
 
 .category-media {
-  aspect-ratio: 4 / 3.2;
+  position: relative;
+  width: 100%;
+  flex: 0 0 auto;
+  aspect-ratio: 4 / 3.6;
   overflow: hidden;
   background: var(--bg-sage);
 }
 
 .category-media img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   display: block;
   transition: transform 320ms ease;
 }
@@ -451,6 +458,8 @@ h2 {
 }
 
 .category-image-placeholder {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
   width: 100%;
@@ -545,6 +554,8 @@ h2 {
 }
 
 .inspiration-media {
+  position: relative;
+  width: 100%;
   overflow: hidden;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -553,13 +564,18 @@ h2 {
 }
 
 .inspiration-media img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   display: block;
 }
 
 .inspiration-fallback {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1012,21 +1028,27 @@ button:disabled {
 .product-card-media {
   position: relative;
   display: block;
-  aspect-ratio: 4 / 3.7;
+  width: 100%;
+  flex: 0 0 auto;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   background: var(--bg-sage);
 }
 
-.product-card-media img,
-.product-detail-image {
+.product-card-media img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   display: block;
+  transition: transform 320ms ease;
 }
 
-.product-card-media img {
-  transition: transform 320ms ease;
+.product-card-media .product-image-placeholder {
+  position: absolute;
+  inset: 0;
 }
 
 .product-card:hover .product-card-media img {
@@ -1194,16 +1216,24 @@ button:disabled {
 }
 
 .product-detail-image-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--bg-soft);
+  background: var(--white);
   min-height: 320px;
 }
 
 .product-detail-image {
-  min-height: 320px;
-  max-height: 560px;
+  width: 100%;
+  height: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  object-position: center;
+  display: block;
 }
 
 .product-thumbnails {
