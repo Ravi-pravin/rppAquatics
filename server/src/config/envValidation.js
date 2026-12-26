@@ -103,6 +103,7 @@ const envSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  GOOGLE_CLIENT_ID: z.string().trim().max(255).optional().default(''),
 });
 
 export const parseEnvConfig = (rawEnv) => {
@@ -190,6 +191,7 @@ export const parseEnvConfig = (rawEnv) => {
       corsAllowLocalhost,
       authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
       authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
+      googleClientId: data.GOOGLE_CLIENT_ID || '',
     },
   };
 };

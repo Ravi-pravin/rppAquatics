@@ -56,6 +56,14 @@ export function AuthProvider({ children }) {
     return authenticatedUser;
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential) => {
+    const response = await authApi.loginWithGoogle(credential);
+    const authenticatedUser = response.data?.data?.user ?? null;
+
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  }, []);
+
   const register = useCallback((details) => authApi.register(details), []);
 
   const updateProfile = useCallback(async (profile) => {
@@ -86,12 +94,13 @@ export function AuthProvider({ children }) {
       isLoading,
       isAuthenticated: Boolean(user),
       login,
+      loginWithGoogle,
       register,
       updateProfile,
       logout,
       restoreSession,
     }),
-    [isLoading, login, logout, register, restoreSession, updateProfile, user]
+    [isLoading, login, loginWithGoogle, logout, register, restoreSession, updateProfile, user]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FormField from '../components/FormField.jsx';
 import PageIntro from '../components/PageIntro.jsx';
+import ProfileAvatar from '../components/ProfileAvatar.jsx';
 import Snackbar from '../components/Snackbar.jsx';
 import { getApiErrorMessage, getFieldErrors } from '../api/errors.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -102,9 +103,12 @@ function AccountProfileCard({ user, updateProfile, onLogout, isLoggingOut, onNot
   return (
     <section className="card account-card" aria-labelledby="account-heading">
       <div className="account-header-row">
-        <div>
-          <h2 id="account-heading">Profile</h2>
-          <p className="account-meta">Member since {formatDate(user.createdAt)}</p>
+        <div className="account-header-identity">
+          <ProfileAvatar avatarUrl={user.avatarUrl} name={user.name} size="lg" />
+          <div>
+            <h2 id="account-heading">Profile</h2>
+            <p className="account-meta">Member since {formatDate(user.createdAt)}</p>
+          </div>
         </div>
         {user.role === 'admin' ? (
           <span className="account-role-pill">Admin</span>

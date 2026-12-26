@@ -9,7 +9,7 @@ export const NAV_LINKS = [
   { label: 'Products', to: '/products', visibility: 'always' },
   { label: 'Cart', to: '/cart', visibility: 'customer' },
   { label: 'Orders', to: '/orders', visibility: 'customer' },
-  { label: 'Log in', to: '/login', visibility: 'guest' },
+  { label: 'Sign in', to: '/login', visibility: 'guest' },
   { label: 'Register', to: '/register', visibility: 'guest' },
   { label: 'Account', to: '/account', visibility: 'auth' },
   { label: 'Admin', to: '/admin', visibility: 'admin' },

@@ -58,21 +58,26 @@ describe('Header and Footer role-based navigation', () => {
     for (const nav of [primaryNav, footerNav]) {
       expect(within(nav).getByRole('link', { name: 'Home' })).toBeTruthy();
       expect(within(nav).getByRole('link', { name: 'Products' })).toBeTruthy();
-      expect(within(nav).getByRole('link', { name: 'Log in' })).toBeTruthy();
+      expect(within(nav).getByRole('link', { name: 'Sign in' })).toBeTruthy();
       expect(within(nav).getByRole('link', { name: 'Register' })).toBeTruthy();
 
       expect(within(nav).queryByRole('link', { name: /admin/i })).toBeNull();
       expect(within(nav).queryByRole('link', { name: /cart/i })).toBeNull();
       expect(within(nav).queryByRole('link', { name: /orders/i })).toBeNull();
       expect(within(nav).queryByRole('link', { name: /account/i })).toBeNull();
+      expect(within(nav).queryByRole('link', { name: /profile/i })).toBeNull();
       expect(within(nav).queryByRole('link', { name: /wishlist/i })).toBeNull();
     }
   });
 
-  it('shows customer links with cart badge and hides Admin, Log in, and Register', () => {
+  it('shows customer links with cart badge and profile avatar icon (including Google photo) while hiding Admin, Sign in, and Register', () => {
     mocks.auth = {
       isAuthenticated: true,
-      user: { name: 'Asha Menon', role: 'customer' },
+      user: {
+        name: 'Asha Menon',
+        role: 'customer',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/asha-photo=s96-c',
+      },
     };
     mocks.cart = { itemCount: 3 };
 
@@ -86,10 +91,18 @@ describe('Header and Footer role-based navigation', () => {
     expect(within(primaryNav).getByRole('link', { name: /Cart/ })).toBeTruthy();
     expect(within(primaryNav).getByText('3')).toBeTruthy();
     expect(within(primaryNav).getByRole('link', { name: 'Orders' })).toBeTruthy();
-    expect(within(primaryNav).getByRole('link', { name: 'Asha' })).toBeTruthy();
+
+    const profileLink = within(primaryNav).getByRole('link', { name: 'Asha Menon profile' });
+    expect(profileLink.getAttribute('href')).toBe('/account');
+    const avatarImage = profileLink.querySelector('img.profile-avatar-img');
+    expect(avatarImage).toBeTruthy();
+    expect(avatarImage.getAttribute('src')).toBe(
+      'https://lh3.googleusercontent.com/a/asha-photo=s96-c'
+    );
+    expect(avatarImage.getAttribute('referrerpolicy')).toBe('no-referrer');
 
     expect(within(primaryNav).queryByRole('link', { name: /admin/i })).toBeNull();
-    expect(within(primaryNav).queryByRole('link', { name: /log in/i })).toBeNull();
+    expect(within(primaryNav).queryByRole('link', { name: /sign in/i })).toBeNull();
     expect(within(primaryNav).queryByRole('link', { name: /register/i })).toBeNull();
     expect(within(primaryNav).queryByRole('link', { name: /wishlist/i })).toBeNull();
 
@@ -99,10 +112,10 @@ describe('Header and Footer role-based navigation', () => {
     expect(within(footerNav).queryByRole('link', { name: /admin/i })).toBeNull();
   });
 
-  it('shows Admin link and hides Cart and Orders for admin users', () => {
+  it('shows Admin link and fallback SVG profile icon when avatarUrl is absent, hiding Cart and Orders', () => {
     mocks.auth = {
       isAuthenticated: true,
-      user: { name: 'Pravin Ravi', role: 'admin' },
+      user: { name: 'Pravin Ravi', role: 'admin', avatarUrl: '' },
     };
 
     renderShell('/admin');
@@ -112,12 +125,14 @@ describe('Header and Footer role-based navigation', () => {
 
     expect(within(primaryNav).getByRole('link', { name: 'Home' })).toBeTruthy();
     expect(within(primaryNav).getByRole('link', { name: 'Products' })).toBeTruthy();
-    expect(within(primaryNav).getByRole('link', { name: 'Pravin' })).toBeTruthy();
+    const profileLink = within(primaryNav).getByRole('link', { name: 'Pravin Ravi profile' });
+    expect(profileLink.querySelector('svg.profile-avatar-icon')).toBeTruthy();
+    expect(profileLink.querySelector('img')).toBeNull();
     expect(within(primaryNav).getByRole('link', { name: 'Admin' })).toBeTruthy();
 
     expect(within(primaryNav).queryByRole('link', { name: /cart/i })).toBeNull();
     expect(within(primaryNav).queryByRole('link', { name: /orders/i })).toBeNull();
-    expect(within(primaryNav).queryByRole('link', { name: /log in/i })).toBeNull();
+    expect(within(primaryNav).queryByRole('link', { name: /sign in/i })).toBeNull();
     expect(within(primaryNav).queryByRole('link', { name: /register/i })).toBeNull();
     expect(within(primaryNav).queryByRole('link', { name: /wishlist/i })).toBeNull();
 

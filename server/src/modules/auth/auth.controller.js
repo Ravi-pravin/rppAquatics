@@ -1,6 +1,11 @@
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { clearAuthCookies, setAuthSession, setCsrfCookie } from './auth.cookies.js';
-import { authenticateUser, registerUser, updateUserProfile } from './auth.service.js';
+import {
+  authenticateGoogleUser,
+  authenticateUser,
+  registerUser,
+  updateUserProfile,
+} from './auth.service.js';
 import { signAccessToken } from './auth.tokens.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -22,6 +27,19 @@ export const login = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: 'Logged in successfully',
+    data: { user: user.toSafeObject() },
+  });
+});
+
+export const googleLogin = asyncHandler(async (req, res) => {
+  const user = await authenticateGoogleUser(req.body);
+  const accessToken = signAccessToken(user._id);
+
+  setAuthSession(res, accessToken);
+
+  res.status(200).json({
+    success: true,
+    message: 'Signed in with Google successfully',
     data: { user: user.toSafeObject() },
   });
 });

@@ -28,16 +28,35 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Password is required'],
+      required: [
+        function isPasswordRequired() {
+          return !this.googleId;
+        },
+        'Password is required',
+      ],
       minlength: [
         PASSWORD_MIN_LENGTH,
         `Password must be at least ${PASSWORD_MIN_LENGTH} characters`,
       ],
       select: false,
       validate: {
-        validator: (value) => Buffer.byteLength(String(value), 'utf8') <= PASSWORD_MAX_BYTES,
+        validator: (value) =>
+          value == null || Buffer.byteLength(String(value), 'utf8') <= PASSWORD_MAX_BYTES,
         message: `Password must be at most ${PASSWORD_MAX_BYTES} bytes`,
       },
+    },
+    googleId: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
+    avatarUrl: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Avatar URL must be at most 500 characters'],
+      default: '',
     },
     role: {
       type: String,
@@ -109,7 +128,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.pre('save', async function hashPassword() {
-  if (!this.isModified('password')) {
+  if (!this.isModified('password') || !this.password) {
     return;
   }
 
@@ -123,6 +142,7 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     email: this.email,
     role: this.role,
     isActive: this.isActive,
+    avatarUrl: this.avatarUrl || '',
     phone: this.phone || '',
     alternateContact: this.alternateContact || '',
     address: {
@@ -143,6 +163,7 @@ userSchema.set('toJSON', {
     returnedObject.id = returnedObject._id?.toString();
     delete returnedObject._id;
     delete returnedObject.password;
+    delete returnedObject.googleId;
     delete returnedObject.__v;
     return returnedObject;
   },

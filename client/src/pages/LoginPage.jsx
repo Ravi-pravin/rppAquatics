@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import FormField from '../components/FormField.jsx';
 import FormMessage from '../components/FormMessage.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 import PageIntro from '../components/PageIntro.jsx';
 import { getApiErrorMessage, getFieldErrors } from '../api/errors.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -12,7 +13,7 @@ import { hasValidationErrors, validateLogin } from '../utils/validation.js';
 export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, isAuthenticated, isLoading, user } = useAuth();
+  const { login, loginWithGoogle, isAuthenticated, isLoading, user } = useAuth();
   const [values, setValues] = useState({ email: '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -21,7 +22,7 @@ export default function LoginPage() {
   const requestedRedirect = location.state?.from;
   const notice = location.state?.notice;
 
-  useDocumentTitle(`Log in | ${APP_NAME}`);
+  useDocumentTitle(`Sign in | ${APP_NAME}`);
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -66,11 +67,28 @@ export default function LoginPage() {
     }
   };
 
+  const handleGoogleSignIn = async (credential) => {
+    setFormError('');
+    setFieldErrors({});
+    setIsSubmitting(true);
+
+    try {
+      const authenticatedUser = await loginWithGoogle(credential);
+      const destination =
+        requestedRedirect || (authenticatedUser?.role === 'admin' ? '/admin' : '/account');
+      navigate(destination, { replace: true });
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to sign in with Google. Please try again.'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="container">
       <PageIntro
         eyebrow="Account"
-        title="Log in"
+        title="Sign in"
         description="Sign in to your RPP Aquatics account."
       />
 
@@ -107,9 +125,16 @@ export default function LoginPage() {
             type="submit"
             disabled={isSubmitting || isLoading}
           >
-            {isSubmitting ? 'Signing in...' : 'Log in'}
+            {isSubmitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
+
+        <GoogleSignInButton
+          mode="signin"
+          onCredential={handleGoogleSignIn}
+          onError={setFormError}
+          disabled={isSubmitting || isLoading}
+        />
 
         <p className="auth-switch">
           New here?{' '}

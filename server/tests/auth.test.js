@@ -7,6 +7,7 @@ import jsonwebtoken from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { authorizeRoles } from '../src/middlewares/authorizeRoles.js';
+import { setGoogleTokenVerifierForTests } from '../src/modules/auth/googleAuth.js';
 import { signAccessToken } from '../src/modules/auth/auth.tokens.js';
 
 // These must be set before the application modules are imported, because
@@ -157,6 +158,8 @@ before(async () => {
 
 beforeEach(async () => {
   await User.deleteMany({});
+  setGoogleTokenVerifierForTests(null);
+  delete process.env.GOOGLE_CLIENT_ID;
 });
 
 after(async () => {
@@ -733,5 +736,96 @@ describe('Authentication API', () => {
     assert.equal(health.body.success, true);
     assert.equal(readiness.status, 200);
     assert.equal(readiness.body.data.database, 'connected');
+  });
+
+  it('signs in a new Google customer, saves their avatarUrl, and issues session cookies', async () => {
+    process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+    setGoogleTokenVerifierForTests(async (token, expectedClientId) => {
+      assert.equal(token, 'valid-google-id-token-12345');
+      assert.equal(expectedClientId, 'test-google-client-id.apps.googleusercontent.com');
+      return {
+        googleId: 'google-sub-1001',
+        email: 'aquarist@gmail.com',
+        name: 'Gmail Aquarist',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/sample-photo=s96-c',
+      };
+    });
+
+    const response = await api('/api/v1/auth/google', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: { credential: 'valid-google-id-token-12345' },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.success, true);
+    assert.equal(response.body.data.user.email, 'aquarist@gmail.com');
+    assert.equal(response.body.data.user.name, 'Gmail Aquarist');
+    assert.equal(response.body.data.user.role, 'customer');
+    assert.equal(
+      response.body.data.user.avatarUrl,
+      'https://lh3.googleusercontent.com/a/sample-photo=s96-c'
+    );
+    assert.equal(JSON.stringify(response.body).includes('google-sub-1001'), false);
+
+    // A Google-only user cannot log in via password login
+    const passwordAttempt = await login('aquarist@gmail.com', VALID_PASSWORD);
+    assert.equal(passwordAttempt.status, 401);
+  });
+
+  it('links an existing admin account on Google sign-in without changing role and rejects mismatched googleId', async () => {
+    await User.create({
+      name: 'Store Admin',
+      email: 'admin.gmail@gmail.com',
+      password: VALID_PASSWORD,
+      role: 'admin',
+    });
+
+    process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+    setGoogleTokenVerifierForTests(async () => ({
+      googleId: 'google-admin-sub-1',
+      email: 'admin.gmail@gmail.com',
+      name: 'Store Admin',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/admin-pic=s96-c',
+    }));
+
+    const linked = await api('/api/v1/auth/google', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: { credential: 'valid-admin-google-token-123' },
+    });
+
+    assert.equal(linked.status, 200);
+    assert.equal(linked.body.data.user.role, 'admin');
+    assert.equal(
+      linked.body.data.user.avatarUrl,
+      'https://lh3.googleusercontent.com/a/admin-pic=s96-c'
+    );
+
+    // Different googleId for same email must be rejected
+    setGoogleTokenVerifierForTests(async () => ({
+      googleId: 'google-different-sub-2',
+      email: 'admin.gmail@gmail.com',
+      name: 'Other Person',
+      avatarUrl: '',
+    }));
+
+    const mismatch = await api('/api/v1/auth/google', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: { credential: 'different-google-token-456' },
+    });
+
+    assert.equal(mismatch.status, 409);
+  });
+
+  it('returns 503 when Google sign-in is not configured on the server', async () => {
+    const response = await api('/api/v1/auth/google', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: { credential: 'some-google-token-12345' },
+    });
+
+    assert.equal(response.status, 503);
   });
 });

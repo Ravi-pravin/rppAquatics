@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import FormField from '../components/FormField.jsx';
 import FormMessage from '../components/FormMessage.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 import PageIntro from '../components/PageIntro.jsx';
 import { getApiErrorMessage, getFieldErrors } from '../api/errors.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -12,7 +13,7 @@ import { hasValidationErrors, validateRegister } from '../utils/validation.js';
 export default function RegisterPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { register, isAuthenticated, isLoading } = useAuth();
+  const { register, loginWithGoogle, isAuthenticated, isLoading } = useAuth();
   const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -63,6 +64,23 @@ export default function RegisterPage() {
     } catch (error) {
       setFormError(getApiErrorMessage(error, 'Unable to create your account. Please try again.'));
       setFieldErrors(getFieldErrors(error));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignUp = async (credential) => {
+    setFormError('');
+    setFieldErrors({});
+    setIsSubmitting(true);
+
+    try {
+      const authenticatedUser = await loginWithGoogle(credential);
+      const destination =
+        location.state?.from || (authenticatedUser?.role === 'admin' ? '/admin' : '/account');
+      navigate(destination, { replace: true });
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, 'Unable to continue with Google. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -123,8 +141,15 @@ export default function RegisterPage() {
           </button>
         </form>
 
+        <GoogleSignInButton
+          mode="signup"
+          onCredential={handleGoogleSignUp}
+          onError={setFormError}
+          disabled={isSubmitting || isLoading}
+        />
+
         <p className="auth-switch">
-          Already registered? <Link to="/login">Log in</Link>
+          Already registered? <Link to="/login">Sign in</Link>
         </p>
       </section>
     </div>

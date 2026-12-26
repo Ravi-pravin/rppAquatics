@@ -5,6 +5,7 @@ import { useCart } from '../hooks/useCart.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { filterNavLinks } from '../utils/constants.js';
 import { resolveSiteImageUrl, SITE_IMAGE_PATHS } from '../utils/imageUrl.js';
+import ProfileAvatar from './ProfileAvatar.jsx';
 
 export default function Header() {
   const { appName, tagline, navLinks } = useApp();
@@ -18,7 +19,7 @@ export default function Header() {
   const [logoFailed, setLogoFailed] = useState(false);
 
   const visibleLinks = filterNavLinks(navLinks, { isAuthenticated, user });
-  const firstName = user?.name?.trim().split(/\s+/)[0];
+  const profileLabel = user?.name ? `${user.name} profile` : 'Profile';
   const logoUrl = resolveSiteImageUrl(SITE_IMAGE_PATHS.logo);
   const showLogoImage = Boolean(logoUrl && !logoFailed);
 
@@ -110,22 +111,38 @@ export default function Header() {
           </div>
 
           <nav className="nav-links" aria-label="Primary navigation">
-            {visibleLinks.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.to === '/'}
-                className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
-                onClick={() => setMenuOpen(false)}
-              >
-                <span>{link.to === '/account' && firstName ? firstName : link.label}</span>
-                {link.to === '/cart' && itemCount > 0 ? (
-                  <span className="nav-badge" aria-label={`${itemCount} in cart`}>
-                    {itemCount}
-                  </span>
-                ) : null}
-              </NavLink>
-            ))}
+            {visibleLinks.map((link) =>
+              link.to === '/account' ? (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  aria-label={profileLabel}
+                  title={user?.name ? `${user.name} — Profile` : 'Profile'}
+                  className={({ isActive }) =>
+                    isActive ? 'nav-profile-link is-active' : 'nav-profile-link'
+                  }
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <ProfileAvatar avatarUrl={user?.avatarUrl} name={user?.name} size="sm" />
+                  <span className="nav-profile-mobile-label">Profile</span>
+                </NavLink>
+              ) : (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.to === '/'}
+                  className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span>{link.label}</span>
+                  {link.to === '/cart' && itemCount > 0 ? (
+                    <span className="nav-badge" aria-label={`${itemCount} in cart`}>
+                      {itemCount}
+                    </span>
+                  ) : null}
+                </NavLink>
+              )
+            )}
           </nav>
 
           <button

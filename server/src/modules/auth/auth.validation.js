@@ -81,6 +81,16 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const googleLoginSchema = z
+  .object({
+    credential: z
+      .string()
+      .trim()
+      .min(10, 'Google sign-in credential is required')
+      .max(8192, 'Invalid Google sign-in credential'),
+  })
+  .strict();
+
 export const updateProfileSchema = z
   .object({
     name: z
