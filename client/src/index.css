@@ -927,6 +927,34 @@ button:disabled {
   min-height: 44px;
 }
 
+.otp-instructions {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+  font-size: 0.94rem;
+}
+
+.otp-instructions strong {
+  color: var(--text);
+}
+
+.otp-code-input {
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.45em;
+  padding-left: 0.45em;
+}
+
+.otp-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.otp-secondary-actions .button {
+  flex: 1 1 140px;
+}
+
 .account-card {
   max-width: 780px;
 }

@@ -104,6 +104,16 @@ const envSchema = z.object({
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   GOOGLE_CLIENT_ID: z.string().trim().max(255).optional().default(''),
+  EMAIL_RELAY_URL: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((value) => value === '' || /^https:\/\/.+/.test(value), {
+      message: 'EMAIL_RELAY_URL must be a valid https:// URL',
+    })
+    .optional()
+    .default(''),
+  EMAIL_RELAY_SECRET: z.string().trim().max(255).optional().default(''),
 });
 
 export const parseEnvConfig = (rawEnv) => {
@@ -192,6 +202,8 @@ export const parseEnvConfig = (rawEnv) => {
       authRateLimitWindowMs: data.AUTH_RATE_LIMIT_WINDOW_MS,
       authRateLimitMax: data.AUTH_RATE_LIMIT_MAX,
       googleClientId: data.GOOGLE_CLIENT_ID || '',
+      emailRelayUrl: data.EMAIL_RELAY_URL || '',
+      emailRelaySecret: data.EMAIL_RELAY_SECRET || '',
     },
   };
 };

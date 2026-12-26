@@ -7,6 +7,7 @@ import jsonwebtoken from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { authorizeRoles } from '../src/middlewares/authorizeRoles.js';
+import { setEmailSenderForTests } from '../src/modules/auth/emailRelay.js';
 import { setGoogleTokenVerifierForTests } from '../src/modules/auth/googleAuth.js';
 import { signAccessToken } from '../src/modules/auth/auth.tokens.js';
 
@@ -31,6 +32,7 @@ const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 
 let app;
 let User;
+let RegistrationOtp;
 let env;
 let memoryServer;
 let server;
@@ -145,6 +147,7 @@ before(async () => {
 
   ({ default: app } = await import('../src/app.js'));
   ({ default: User } = await import('../src/modules/users/user.model.js'));
+  ({ default: RegistrationOtp } = await import('../src/modules/auth/registrationOtp.model.js'));
   ({ default: env } = await import('../src/config/env.js'));
 
   server = app.listen(0, '127.0.0.1');
@@ -158,8 +161,12 @@ before(async () => {
 
 beforeEach(async () => {
   await User.deleteMany({});
+  await RegistrationOtp.deleteMany({});
   setGoogleTokenVerifierForTests(null);
+  setEmailSenderForTests(null);
   delete process.env.GOOGLE_CLIENT_ID;
+  delete process.env.EMAIL_RELAY_URL;
+  delete process.env.EMAIL_RELAY_SECRET;
 });
 
 after(async () => {
@@ -827,5 +834,134 @@ describe('Authentication API', () => {
     });
 
     assert.equal(response.status, 503);
+  });
+
+  it('registers a customer via Email OTP, prevents double-hashing, signs them in, and cleans up the OTP record', async () => {
+    let sentEmail = null;
+    setEmailSenderForTests(async (payload) => {
+      sentEmail = payload;
+    });
+
+    const requestRes = await api('/api/v1/auth/register/request-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: {
+        name: 'OTP Customer',
+        email: 'OTP.Customer@Example.COM',
+        password: VALID_PASSWORD,
+      },
+    });
+
+    assert.equal(requestRes.status, 200);
+    assert.equal(requestRes.body.success, true);
+    assert.equal(requestRes.body.data.email, 'otp.customer@example.com');
+    assert.ok(sentEmail);
+    assert.equal(sentEmail.to, 'otp.customer@example.com');
+    assert.match(sentEmail.otp, /^\d{6}$/);
+    assert.equal(await User.countDocuments(), 0);
+
+    // Resend within cooldown is rejected with 429
+    const cooldownRes = await api('/api/v1/auth/register/request-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: {
+        name: 'OTP Customer',
+        email: 'otp.customer@example.com',
+        password: VALID_PASSWORD,
+      },
+    });
+    assert.equal(cooldownRes.status, 429);
+
+    // Wrong OTP is rejected with 400
+    const wrongOtp = sentEmail.otp === '000000' ? '111111' : '000000';
+    const wrongRes = await api('/api/v1/auth/register/verify-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: {
+        email: 'otp.customer@example.com',
+        otp: wrongOtp,
+      },
+    });
+    assert.equal(wrongRes.status, 400);
+    assert.equal(await User.countDocuments(), 0);
+
+    // Valid OTP creates the customer and signs them in
+    const verifyRes = await api('/api/v1/auth/register/verify-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: {
+        email: 'otp.customer@example.com',
+        otp: sentEmail.otp,
+      },
+    });
+    assert.equal(verifyRes.status, 201);
+    assert.equal(verifyRes.body.data.user.email, 'otp.customer@example.com');
+    assert.equal(verifyRes.body.data.user.role, 'customer');
+    assert.equal(await RegistrationOtp.countDocuments(), 0);
+
+    // Auth cookie works immediately on /me
+    const cookies = cookiesFrom(verifyRes);
+    const meRes = await api('/api/v1/auth/me', { cookies });
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.body.data.user.email, 'otp.customer@example.com');
+
+    // Stored password hash works with normal password login (no double-hashing)
+    const loginRes = await login('otp.customer@example.com', VALID_PASSWORD);
+    assert.equal(loginRes.status, 200);
+  });
+
+  it('enforces OTP max attempts, rejects role escalation, and blocks direct /register when relay is configured', async () => {
+    let sentOtp = '';
+    setEmailSenderForTests(async ({ otp }) => {
+      sentOtp = otp;
+    });
+
+    const roleEscalation = await api('/api/v1/auth/register/request-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: {
+        name: 'Bad Actor',
+        email: 'bad@example.com',
+        password: VALID_PASSWORD,
+        role: 'admin',
+      },
+    });
+    assert.equal(roleEscalation.status, 400);
+
+    await api('/api/v1/auth/register/request-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: {
+        name: 'Locked Out',
+        email: 'locked@example.com',
+        password: VALID_PASSWORD,
+      },
+    });
+
+    const wrongOtp = sentOtp === '000000' ? '111111' : '000000';
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const res = await api('/api/v1/auth/register/verify-otp', {
+        method: 'POST',
+        headers: unsafeHeaders,
+        body: { email: 'locked@example.com', otp: wrongOtp },
+      });
+      assert.equal(res.status, 400);
+    }
+
+    // 5th wrong attempt invalidates the OTP with 429
+    const fifthAttempt = await api('/api/v1/auth/register/verify-otp', {
+      method: 'POST',
+      headers: unsafeHeaders,
+      body: { email: 'locked@example.com', otp: wrongOtp },
+    });
+    assert.equal(fifthAttempt.status, 429);
+    assert.equal(await RegistrationOtp.countDocuments({ email: 'locked@example.com' }), 0);
+
+    // Direct /register is blocked when EMAIL_RELAY_URL + EMAIL_RELAY_SECRET are configured
+    process.env.EMAIL_RELAY_URL = 'https://script.google.com/macros/s/test/exec';
+    process.env.EMAIL_RELAY_SECRET = 'relay-test-secret-123456';
+    const bypassRes = await register({ email: 'bypass@example.com' });
+    assert.equal(bypassRes.status, 400);
+    assert.match(bypassRes.body.message, /OTP verification is required/i);
   });
 });

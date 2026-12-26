@@ -128,7 +128,7 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.pre('save', async function hashPassword() {
-  if (!this.isModified('password') || !this.password) {
+  if (!this.isModified('password') || !this.password || this.$locals?.passwordAlreadyHashed) {
     return;
   }
 

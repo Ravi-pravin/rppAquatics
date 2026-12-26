@@ -76,6 +76,16 @@ export const registerSchema = z.object({
   role: z.enum(['customer', 'admin']).optional(),
 });
 
+export const verifyRegistrationOtpSchema = z
+  .object({
+    email: emailSchema,
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'Verification code must be a 6-digit number'),
+  })
+  .strict();
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Password is required'),

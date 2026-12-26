@@ -66,6 +66,19 @@ export function AuthProvider({ children }) {
 
   const register = useCallback((details) => authApi.register(details), []);
 
+  const requestRegistrationOtp = useCallback(async (details) => {
+    const response = await authApi.requestRegistrationOtp(details);
+    return response.data?.data ?? null;
+  }, []);
+
+  const verifyRegistrationOtp = useCallback(async ({ email, otp }) => {
+    const response = await authApi.verifyRegistrationOtp({ email, otp });
+    const authenticatedUser = response.data?.data?.user ?? null;
+
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  }, []);
+
   const updateProfile = useCallback(async (profile) => {
     const response = await authApi.updateProfile(profile);
     const updatedUser = response.data?.data?.user ?? null;
@@ -96,11 +109,24 @@ export function AuthProvider({ children }) {
       login,
       loginWithGoogle,
       register,
+      requestRegistrationOtp,
+      verifyRegistrationOtp,
       updateProfile,
       logout,
       restoreSession,
     }),
-    [isLoading, login, loginWithGoogle, logout, register, restoreSession, updateProfile, user]
+    [
+      isLoading,
+      login,
+      loginWithGoogle,
+      logout,
+      register,
+      requestRegistrationOtp,
+      restoreSession,
+      updateProfile,
+      user,
+      verifyRegistrationOtp,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
