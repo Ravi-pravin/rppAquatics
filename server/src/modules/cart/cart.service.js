@@ -1,6 +1,12 @@
 import ApiError from '../../utils/ApiError.js';
 import Product from '../products/product.model.js';
 import Cart from './cart.model.js';
+import {
+  getPackLabel,
+  getPackUnits,
+  isFishProduct,
+  normalizePackOption,
+} from './packOptions.js';
 
 const MAX_QUANTITY = 99;
 
@@ -21,6 +27,7 @@ const toProductSummary = (product) => {
     id: product._id?.toString?.() || String(product._id),
     name: product.name,
     slug: product.slug,
+    categorySlug: product.category?.slug || null,
     price,
     discountPrice,
     effectivePrice,
@@ -36,7 +43,7 @@ const toProductSummary = (product) => {
   };
 };
 
-const getAvailability = (product, quantity) => {
+const getAvailability = (product, quantity, packOption = 'single') => {
   if (!product) {
     return {
       isAvailable: false,
@@ -61,11 +68,15 @@ const getAvailability = (product, quantity) => {
     };
   }
 
-  if (quantity > product.stockQuantity) {
+  const packUnits = getPackUnits(packOption);
+  const requiredStock = quantity * packUnits;
+
+  if (requiredStock > product.stockQuantity) {
+    const packDetail = packUnits > 1 ? ` (${getPackLabel(packOption)} requires ${packUnits} per set)` : '';
     return {
       isAvailable: false,
       availabilityStatus: 'insufficient_stock',
-      availabilityNote: `Only ${product.stockQuantity} item(s) available in stock. Reduce the quantity or remove this item.`,
+      availabilityNote: `Only ${product.stockQuantity} item(s) available in stock${packDetail}. Reduce the quantity or remove this item.`,
     };
   }
 
@@ -77,9 +88,12 @@ const toCartResponse = (cart, productsById) => {
     const productId = item.product?.toString?.() || String(item.product);
     const product = productsById.get(productId) || null;
     const quantity = item.quantity;
-    const availability = getAvailability(product, quantity);
-    const effectivePrice = product ? product.effectivePrice : 0;
-    const lineTotal = availability.isAvailable ? roundMoney(effectivePrice * quantity) : 0;
+    const packOption = normalizePackOption(item.packOption);
+    const packUnits = getPackUnits(packOption);
+    const availability = getAvailability(product, quantity, packOption);
+    const baseEffectivePrice = product ? product.effectivePrice : 0;
+    const unitPrice = roundMoney(baseEffectivePrice * packUnits);
+    const lineTotal = availability.isAvailable ? roundMoney(unitPrice * quantity) : 0;
 
     return {
       productId,
@@ -88,6 +102,7 @@ const toCartResponse = (cart, productsById) => {
             id: product.id,
             name: product.name,
             slug: product.slug,
+            categorySlug: product.categorySlug,
             price: product.price,
             discountPrice: product.discountPrice,
             image: product.image,
@@ -96,8 +111,11 @@ const toCartResponse = (cart, productsById) => {
             isActive: product.isActive,
           }
         : null,
+      packOption,
+      packUnits,
+      packLabel: getPackLabel(packOption),
       quantity,
-      unitPrice: product ? product.effectivePrice : 0,
+      unitPrice,
       lineTotal,
       isAvailable: availability.isAvailable,
       availabilityStatus: availability.availabilityStatus,
@@ -127,7 +145,7 @@ const loadProductsForCart = async (cart) => {
     return new Map();
   }
 
-  const products = await Product.find({ _id: { $in: productIds } });
+  const products = await Product.find({ _id: { $in: productIds } }).populate('category', 'slug');
   return new Map(products.map((product) => [product._id.toString(), toProductSummary(product)]));
 };
 
@@ -148,7 +166,7 @@ const getOrCreateCart = async (userId) => {
   }
 };
 
-const assertPurchasableProduct = (product, quantity) => {
+const assertPurchasableProduct = (product, quantity, packOption = 'single') => {
   if (!product) {
     throw new ApiError(404, 'Product not found');
   }
@@ -161,12 +179,21 @@ const assertPurchasableProduct = (product, quantity) => {
     throw new ApiError(400, 'Product is out of stock');
   }
 
+  const normalizedPack = normalizePackOption(packOption);
+  if (normalizedPack !== 'single' && !isFishProduct(product)) {
+    throw new ApiError(400, 'Pair and Trio options are only available for Fish products');
+  }
+
   if (quantity > MAX_QUANTITY) {
     throw new ApiError(400, `Quantity cannot exceed ${MAX_QUANTITY}`);
   }
 
-  if (quantity > product.stockQuantity) {
-    throw new ApiError(400, `Only ${product.stockQuantity} item(s) available in stock`);
+  const packUnits = getPackUnits(normalizedPack);
+  const requiredStock = quantity * packUnits;
+
+  if (requiredStock > product.stockQuantity) {
+    const detail = packUnits > 1 ? ` (${getPackLabel(normalizedPack)} requires ${packUnits} fish per set)` : '';
+    throw new ApiError(400, `Only ${product.stockQuantity} item(s) available in stock${detail}`);
   }
 };
 
@@ -176,9 +203,10 @@ export const getCart = async (userId) => {
   return toCartResponse(cart, productsById);
 };
 
-export const addCartItem = async (userId, { productId, quantity }) => {
-  const product = await Product.findById(productId);
-  assertPurchasableProduct(product, quantity);
+export const addCartItem = async (userId, { productId, quantity, packOption = 'single' }) => {
+  const normalizedPack = normalizePackOption(packOption);
+  const product = await Product.findById(productId).populate('category', 'slug');
+  assertPurchasableProduct(product, quantity, normalizedPack);
 
   await getOrCreateCart(userId);
 
@@ -193,7 +221,16 @@ export const addCartItem = async (userId, { productId, quantity }) => {
 
   const updated = await Cart.findOneAndUpdate(
     { user: userId, 'items.product': { $ne: productId } },
-    { $push: { items: { product: productId, quantity, addedAt: new Date() } } },
+    {
+      $push: {
+        items: {
+          product: productId,
+          packOption: normalizedPack,
+          quantity,
+          addedAt: new Date(),
+        },
+      },
+    },
     { returnDocument: 'after' }
   );
 
@@ -211,7 +248,7 @@ export const addCartItem = async (userId, { productId, quantity }) => {
   return toCartResponse(updated, productsById);
 };
 
-export const updateCartItemQuantity = async (userId, productId, { quantity }) => {
+export const updateCartItemQuantity = async (userId, productId, { quantity, packOption }) => {
   const cart = await getOrCreateCart(userId);
   const cartItem = cart.items.find((item) => item.product.toString() === String(productId));
 
@@ -219,12 +256,13 @@ export const updateCartItemQuantity = async (userId, productId, { quantity }) =>
     throw new ApiError(404, 'Cart item not found');
   }
 
-  const product = await Product.findById(productId);
-  assertPurchasableProduct(product, quantity);
+  const nextPackOption = normalizePackOption(packOption ?? cartItem.packOption);
+  const product = await Product.findById(productId).populate('category', 'slug');
+  assertPurchasableProduct(product, quantity, nextPackOption);
 
   const updated = await Cart.findOneAndUpdate(
     { user: userId, 'items.product': productId },
-    { $set: { 'items.$.quantity': quantity } },
+    { $set: { 'items.$.quantity': quantity, 'items.$.packOption': nextPackOption } },
     { returnDocument: 'after' }
   );
 

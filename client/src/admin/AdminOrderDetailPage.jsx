@@ -4,6 +4,7 @@ import { getOrder, updateOrderStatus } from '../api/adminApi.js';
 import { getApiErrorMessage } from '../api/errors.js';
 import FormMessage from '../components/FormMessage.jsx';
 import { formatDate } from '../utils/formatDate.js';
+import { formatPackBadge } from '../utils/packOptions.js';
 import {
   canCancelOrder,
   formatMinorCurrency,
@@ -151,15 +152,21 @@ export default function AdminOrderDetailPage() {
             <table className="admin-table">
               <thead><tr><th>Product</th><th>SKU</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead>
               <tbody>
-                {order.items.map((item) => (
-                  <tr key={item.productId}>
-                    <td>{item.productName}</td>
-                    <td>{item.sku}</td>
-                    <td>{item.quantity}</td>
-                    <td>{formatMinorCurrency(item.unitPriceMinor)}</td>
-                    <td>{formatMinorCurrency(item.lineTotalMinor)}</td>
-                  </tr>
-                ))}
+                {order.items.map((item) => {
+                  const packBadge = formatPackBadge(item.packOption, item.packLabel);
+                  return (
+                    <tr key={item.productId}>
+                      <td>
+                        {item.productName}
+                        {packBadge ? <span className="pack-badge">{packBadge}</span> : null}
+                      </td>
+                      <td>{item.sku}</td>
+                      <td>{item.quantity}</td>
+                      <td>{formatMinorCurrency(item.unitPriceMinor)}</td>
+                      <td>{formatMinorCurrency(item.lineTotalMinor)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

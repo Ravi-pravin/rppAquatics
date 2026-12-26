@@ -9,6 +9,7 @@ import { APP_NAME } from '../utils/constants.js';
 import { formatDate } from '../utils/formatDate.js';
 import { formatMinorCurrency, formatOrderStatus } from '../utils/orderUtils.js';
 import { resolveImageUrl } from '../utils/imageUrl.js';
+import { formatPackBadge } from '../utils/packOptions.js';
 import './orders.css';
 
 export default function OrderDetailPage({ confirmation = false }) {
@@ -86,19 +87,25 @@ export default function OrderDetailPage({ confirmation = false }) {
           </div>
           <h2>Items</h2>
           <ul className="order-item-list">
-            {order.items.map((item) => (
-              <li className="order-item" key={item.productId}>
-                {item.image?.url ? (
-                  <img src={resolveImageUrl(item.image.url)} alt={item.image.altText || item.productName} />
-                ) : <div className="order-item-placeholder" aria-hidden="true" />}
-                <div>
-                  <strong>{item.productName}</strong>
-                  <span>SKU {item.sku} · Qty {item.quantity}</span>
-                  <span>{formatMinorCurrency(item.unitPriceMinor)} each</span>
-                </div>
-                <strong>{formatMinorCurrency(item.lineTotalMinor)}</strong>
-              </li>
-            ))}
+            {order.items.map((item) => {
+              const packBadge = formatPackBadge(item.packOption, item.packLabel);
+              return (
+                <li className="order-item" key={item.productId}>
+                  {item.image?.url ? (
+                    <img src={resolveImageUrl(item.image.url)} alt={item.image.altText || item.productName} />
+                  ) : <div className="order-item-placeholder" aria-hidden="true" />}
+                  <div>
+                    <strong>
+                      {item.productName}
+                      {packBadge ? <span className="pack-badge">{packBadge}</span> : null}
+                    </strong>
+                    <span>SKU {item.sku} · Qty {item.quantity}</span>
+                    <span>{formatMinorCurrency(item.unitPriceMinor)} each</span>
+                  </div>
+                  <strong>{formatMinorCurrency(item.lineTotalMinor)}</strong>
+                </li>
+              );
+            })}
           </ul>
           <dl className="order-totals">
             <div><dt>Subtotal</dt><dd>{formatMinorCurrency(order.subtotalMinor)}</dd></div>

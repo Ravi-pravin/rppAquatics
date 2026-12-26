@@ -3,6 +3,12 @@ import mongoose from 'mongoose';
 import ApiError from '../../utils/ApiError.js';
 import { parseMoneyToMinorUnits } from '../../utils/money.js';
 import Cart from '../cart/cart.model.js';
+import {
+  getPackLabel,
+  getPackUnits,
+  isFishProduct,
+  normalizePackOption,
+} from '../cart/packOptions.js';
 import Product from '../products/product.model.js';
 import Order, {
   ACTIVE_ORDERS_FILTER,
@@ -52,17 +58,24 @@ const hashRequest = (shippingAddress) =>
 export const toOrderResponse = (order) => ({
   id: order._id.toString(),
   orderNumber: order.orderNumber,
-  items: order.items.map((item) => ({
-    productId: item.product.toString(),
-    productName: item.productName,
-    sku: item.sku,
-    image: item.image
-      ? { url: item.image.url, altText: item.image.altText || '' }
-      : null,
-    quantity: item.quantity,
-    unitPriceMinor: item.unitPriceMinor,
-    lineTotalMinor: item.lineTotalMinor,
-  })),
+  items: order.items.map((item) => {
+    const packOption = normalizePackOption(item.packOption);
+    const packUnits = Number.isInteger(item.packUnits) && item.packUnits >= 1 ? item.packUnits : getPackUnits(packOption);
+    return {
+      productId: item.product.toString(),
+      productName: item.productName,
+      sku: item.sku,
+      packOption,
+      packUnits,
+      packLabel: getPackLabel(packOption),
+      image: item.image
+        ? { url: item.image.url, altText: item.image.altText || '' }
+        : null,
+      quantity: item.quantity,
+      unitPriceMinor: item.unitPriceMinor,
+      lineTotalMinor: item.lineTotalMinor,
+    };
+  }),
   currency: order.currency,
   subtotalMinor: order.subtotalMinor,
   shippingMinor: order.shippingMinor,
@@ -103,14 +116,14 @@ const ensureValidQuantity = (quantity) => {
   }
 };
 
-const ensureAvailableProduct = (product, quantity) => {
+const ensureAvailableProduct = (product, requiredStock) => {
   if (!product) {
     throw new ApiError(409, 'A product in your cart is no longer available');
   }
   if (!product.isActive) {
     throw new ApiError(409, `${product.name} is no longer available`);
   }
-  if (product.stockQuantity < quantity) {
+  if (product.stockQuantity < requiredStock) {
     throw new ApiError(409, `Insufficient stock for ${product.name}`);
   }
 };
@@ -155,12 +168,21 @@ export const createOrderFromCart = async (
           seenProductIds.add(productId);
 
           ensureValidQuantity(cartItem.quantity);
-          const product = await Product.findById(cartItem.product).session(session);
-          ensureAvailableProduct(product, cartItem.quantity);
+          const product = await Product.findById(cartItem.product)
+            .populate('category', 'slug')
+            .session(session);
+          const packOption = normalizePackOption(cartItem.packOption);
+          if (packOption !== 'single' && !isFishProduct(product)) {
+            throw new ApiError(409, `Invalid pack option for ${product?.name || 'product'}`);
+          }
+          const packUnits = getPackUnits(packOption);
+          const requiredStock = cartItem.quantity * packUnits;
+          ensureAvailableProduct(product, requiredStock);
 
-          const unitPriceMinor = getEffectivePriceMinor(product);
+          const baseUnitPriceMinor = getEffectivePriceMinor(product);
+          const unitPriceMinor = baseUnitPriceMinor * packUnits;
           const lineTotalMinor = unitPriceMinor * cartItem.quantity;
-          if (!Number.isSafeInteger(lineTotalMinor)) {
+          if (!Number.isSafeInteger(unitPriceMinor) || !Number.isSafeInteger(lineTotalMinor)) {
             throw new ApiError(409, 'The order total is outside the supported range');
           }
 
@@ -168,9 +190,9 @@ export const createOrderFromCart = async (
             {
               _id: product._id,
               isActive: true,
-              stockQuantity: { $gte: cartItem.quantity },
+              stockQuantity: { $gte: requiredStock },
             },
-            { $inc: { stockQuantity: -cartItem.quantity } },
+            { $inc: { stockQuantity: -requiredStock } },
             { session }
           );
           if (stockUpdate.modifiedCount !== 1) {
@@ -186,6 +208,8 @@ export const createOrderFromCart = async (
             product: product._id,
             productName: product.name,
             sku: product.sku,
+            packOption,
+            packUnits,
             image: product.images?.[0]?.url
               ? {
                   url: product.images[0].url,

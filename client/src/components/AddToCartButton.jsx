@@ -3,22 +3,30 @@ import { Link, useLocation } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/errors.js';
 import { useCart } from '../hooks/useCart.js';
 import { useAuth } from '../hooks/useAuth.js';
+import { formatPackBadge, getPackUnits } from '../utils/packOptions.js';
 
-export default function AddToCartButton({ product }) {
+export default function AddToCartButton({ product, packOption = 'single' }) {
   const { isAuthenticated, user } = useAuth();
   const { addItem, isLoading: isCartLoading, isMutating } = useCart();
   const location = useLocation();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const isAvailable = product?.isActive !== false && Number(product?.stockQuantity) > 0;
+  const requiredStock = getPackUnits(packOption);
+  const stockQuantity = Number(product?.stockQuantity) || 0;
+  const isAvailable = product?.isActive !== false && stockQuantity >= requiredStock;
+  const packBadge = formatPackBadge(packOption);
 
   const handleAdd = async () => {
     setMessage('');
     setError('');
 
     try {
-      await addItem(product.id, 1);
-      setMessage(`${product.name} added to your cart.`);
+      await addItem(product.id, 1, packOption);
+      setMessage(
+        packBadge
+          ? `${product.name} (${packBadge}) added to your cart.`
+          : `${product.name} added to your cart.`
+      );
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, 'Unable to add this product to your cart.'));
     }
@@ -31,7 +39,7 @@ export default function AddToCartButton({ product }) {
         to="/login"
         state={{ from: `${location.pathname}${location.search}` }}
       >
-        Log in to add
+        Sign in to add
       </Link>
     );
   }
@@ -54,7 +62,9 @@ export default function AddToCartButton({ product }) {
             ? 'Loading cart...'
             : isAvailable
               ? 'Add to cart'
-              : 'Out of stock'}
+              : stockQuantity > 0
+                ? 'Insufficient stock'
+                : 'Out of stock'}
       </button>
       {message ? <p className="form-message form-message-info" role="status">{message}</p> : null}
       {error ? <p className="form-message form-message-error" role="alert">{error}</p> : null}

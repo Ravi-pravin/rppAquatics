@@ -6,6 +6,7 @@ import FormMessage from './FormMessage.jsx';
 import Pagination from './Pagination.jsx';
 import { formatDate } from '../utils/formatDate.js';
 import { formatMinorCurrency, formatOrderStatus } from '../utils/orderUtils.js';
+import { formatPackBadge } from '../utils/packOptions.js';
 import '../pages/orders.css';
 
 const ORDER_TABS = [
@@ -42,7 +43,10 @@ const getStatusToneClass = (status) => {
 
 const summarizeItems = (items = []) => {
   if (!items.length) return '';
-  const visible = items.slice(0, 3).map((item) => `${item.productName} × ${item.quantity}`);
+  const visible = items.slice(0, 3).map((item) => {
+    const packBadge = formatPackBadge(item.packOption, item.packLabel);
+    return `${item.productName}${packBadge ? ` (${packBadge})` : ''} × ${item.quantity}`;
+  });
   if (items.length > 3) {
     visible.push(`+${items.length - 3} more`);
   }

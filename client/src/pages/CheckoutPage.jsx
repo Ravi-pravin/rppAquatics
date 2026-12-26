@@ -10,6 +10,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { createIdempotencyKey } from '../utils/orderUtils.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatPrice } from '../utils/catalog.js';
+import { formatPackBadge } from '../utils/packOptions.js';
 
 const buildInitialAddress = (user) => ({
   recipientName: user?.name || '',
@@ -155,12 +156,18 @@ export default function CheckoutPage() {
           <aside className="card order-summary">
             <h2>Order summary</h2>
             <ul>
-              {cart.items.map((item) => (
-                <li key={item.productId}>
-                  <span>{item.product?.name || 'Unavailable product'} × {item.quantity}</span>
-                  <strong>{formatPrice(item.lineTotal)}</strong>
-                </li>
-              ))}
+              {cart.items.map((item) => {
+                const packBadge = formatPackBadge(item.packOption, item.packLabel);
+                return (
+                  <li key={item.productId}>
+                    <span>
+                      {item.product?.name || 'Unavailable product'}
+                      {packBadge ? ` (${packBadge})` : ''} × {item.quantity}
+                    </span>
+                    <strong>{formatPrice(item.lineTotal)}</strong>
+                  </li>
+                );
+              })}
             </ul>
             <dl>
               <div><dt>Subtotal</dt><dd>{formatPrice(cart.subtotal)}</dd></div>

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { PACK_OPTIONS } from './packOptions.js';
 
 const cartItemSchema = new mongoose.Schema(
   {
@@ -6,6 +7,11 @@ const cartItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Product',
       required: [true, 'Product is required'],
+    },
+    packOption: {
+      type: String,
+      enum: PACK_OPTIONS,
+      default: 'single',
     },
     quantity: {
       type: Number,

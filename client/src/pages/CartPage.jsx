@@ -68,13 +68,13 @@ export default function CartPage() {
           <section className="cart-items" aria-label="Cart items">
             {cart.items.map((item) => (
               <CartItem
-                key={`${item.productId}-${item.quantity}`}
+                key={`${item.productId}-${item.packOption || 'single'}-${item.quantity}`}
                 item={item}
                 isMutating={isMutating}
-                onUpdate={(productId, quantity) =>
+                onUpdate={(productId, quantity, packOption) =>
                   performAction(
-                    () => updateItem(productId, quantity),
-                    'Cart quantity updated.'
+                    () => updateItem(productId, quantity, packOption),
+                    'Cart updated.'
                   )
                 }
                 onRemove={(productId) =>

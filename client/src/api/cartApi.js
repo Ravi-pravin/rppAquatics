@@ -5,15 +5,18 @@ export const getCart = async () => {
   return response.data?.data?.cart ?? null;
 };
 
-export const addCartItem = async ({ productId, quantity = 1 }) => {
-  const response = await apiClient.post('/cart/items', { productId, quantity });
+export const addCartItem = async ({ productId, quantity = 1, packOption = 'single' }) => {
+  const payload =
+    packOption && packOption !== 'single'
+      ? { productId, quantity, packOption }
+      : { productId, quantity };
+  const response = await apiClient.post('/cart/items', payload);
   return response.data?.data?.cart ?? null;
 };
 
-export const updateCartItem = async (productId, quantity) => {
-  const response = await apiClient.patch(`/cart/items/${encodeURIComponent(productId)}`, {
-    quantity,
-  });
+export const updateCartItem = async (productId, quantity, packOption) => {
+  const payload = packOption ? { quantity, packOption } : { quantity };
+  const response = await apiClient.patch(`/cart/items/${encodeURIComponent(productId)}`, payload);
   return response.data?.data?.cart ?? null;
 };
 

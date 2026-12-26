@@ -319,9 +319,10 @@ export const updateOrderStatus = async (id, adminId, nextStatus) => {
           }
 
           for (const item of current.items) {
+            const unitsToRestore = item.quantity * (Number.isInteger(item.packUnits) && item.packUnits >= 1 ? item.packUnits : 1);
             const restoration = await Product.updateOne(
               { _id: item.product },
-              { $inc: { stockQuantity: item.quantity } },
+              { $inc: { stockQuantity: unitsToRestore } },
               { session }
             );
             if (restoration.modifiedCount !== 1) {

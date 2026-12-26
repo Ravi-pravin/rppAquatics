@@ -33,6 +33,7 @@ const SHIPPING_ADDRESS = {
 
 let app;
 let User;
+let Category;
 let Product;
 let Cart;
 let Order;
@@ -124,6 +125,7 @@ before(async () => {
 
   ({ default: app } = await import('../src/app.js'));
   ({ default: User } = await import('../src/modules/users/user.model.js'));
+  ({ default: Category } = await import('../src/modules/categories/category.model.js'));
   ({ default: Product } = await import('../src/modules/products/product.model.js'));
   ({ default: Cart } = await import('../src/modules/cart/cart.model.js'));
   ({ default: Order } = await import('../src/modules/orders/order.model.js'));
@@ -147,6 +149,7 @@ before(async () => {
 beforeEach(async () => {
   await Promise.all([
     User.deleteMany({}),
+    Category.deleteMany({}),
     Product.deleteMany({}),
     Cart.deleteMany({}),
     Order.deleteMany({}),
@@ -605,5 +608,73 @@ describe('Orders API', () => {
       cancelledRes.body.data.orders.map((o) => o.id),
       [cancelledId]
     );
+  });
+
+  it('prices Fish Pair (2x) and Trio (3x) packs accurately, deducts exact fish count, restores on cancel, and blocks non-fish packs', async () => {
+    const admin = await createUser({
+      name: 'Pack Admin',
+      email: 'fish-pack-admin@example.com',
+      role: 'admin',
+    });
+    const buyer = await createUser({
+      name: 'Fish Buyer',
+      email: 'fish-pack-buyer@example.com',
+    });
+    const fishCategory = await Category.create({
+      name: 'Fish',
+      slug: 'fish',
+      description: 'Aquarium fish',
+      isActive: true,
+    });
+    const guppy = await Product.create({
+      name: 'Albino Full Red Guppy',
+      slug: 'albino-full-red-guppy',
+      description: 'Vibrant Albino Full Red Guppy freshwater fish',
+      sku: 'RPP-GUPPY-PACK',
+      price: 100,
+      category: fishCategory._id,
+      stockQuantity: 10,
+      isActive: true,
+    });
+    const plant = await createProduct({ stockQuantity: 10 });
+
+    // Rejects pair/trio on non-fish products
+    const nonFishAttempt = await authedRequest('/api/v1/cart/items', {
+      method: 'POST',
+      user: buyer,
+      body: { productId: plant._id.toString(), quantity: 1, packOption: 'pair' },
+    });
+    assert.equal(nonFishAttempt.status, 400);
+
+    // Adds 2 Trios (6 fish total, 2 x 300 = 600 INR)
+    const addTrio = await authedRequest('/api/v1/cart/items', {
+      method: 'POST',
+      user: buyer,
+      body: { productId: guppy._id.toString(), quantity: 2, packOption: 'trio' },
+    });
+    assert.equal(addTrio.status, 200);
+    assert.equal(addTrio.body.data.cart.items[0].packOption, 'trio');
+    assert.equal(addTrio.body.data.cart.items[0].packUnits, 3);
+    assert.equal(addTrio.body.data.cart.items[0].unitPrice, 300);
+    assert.equal(addTrio.body.data.cart.items[0].lineTotal, 600);
+
+    // Places order: deducts 6 fish (10 -> 4)
+    const placed = await orderRequest(buyer);
+    assert.equal(placed.status, 201);
+    const order = placed.body.data.order;
+    assert.equal(order.totalMinor, 60000);
+    assert.equal(order.items[0].packOption, 'trio');
+    assert.equal(order.items[0].packUnits, 3);
+    assert.equal(order.items[0].packLabel, 'Trio (1M + 2F)');
+    assert.equal((await Product.findById(guppy._id)).stockQuantity, 4);
+
+    // Admin cancels order: restores all 6 fish (4 -> 10)
+    const cancelled = await authedRequest(`/api/v1/admin/orders/${order.id}/status`, {
+      method: 'PATCH',
+      user: admin,
+      body: { status: 'cancelled' },
+    });
+    assert.equal(cancelled.status, 200);
+    assert.equal((await Product.findById(guppy._id)).stockQuantity, 10);
   });
 });

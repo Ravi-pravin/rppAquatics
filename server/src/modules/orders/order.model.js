@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { isMinorUnits } from '../../utils/money.js';
+import { PACK_OPTIONS } from '../cart/packOptions.js';
 
 export const ORDER_CURRENCIES = Object.freeze(['INR']);
 export const ORDER_STATUSES = Object.freeze([
@@ -232,6 +233,15 @@ const orderItemSchema = new mongoose.Schema(
     },
     productName: { type: String, required: true, trim: true, maxlength: 160, immutable: true },
     sku: { type: String, required: true, trim: true, maxlength: 64, immutable: true },
+    packOption: { type: String, enum: PACK_OPTIONS, default: 'single', immutable: true },
+    packUnits: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 3,
+      validate: Number.isSafeInteger,
+      immutable: true,
+    },
     image: { type: imageSnapshotSchema, default: null, immutable: true },
     quantity: {
       type: Number,

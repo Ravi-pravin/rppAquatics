@@ -171,11 +171,13 @@ export function CartProvider({ children }) {
   );
 
   const addItem = useCallback(
-    (productId, quantity = 1) => runMutation(() => cartApi.addCartItem({ productId, quantity })),
+    (productId, quantity = 1, packOption = 'single') =>
+      runMutation(() => cartApi.addCartItem({ productId, quantity, packOption })),
     [runMutation]
   );
   const updateItem = useCallback(
-    (productId, quantity) => runMutation(() => cartApi.updateCartItem(productId, quantity)),
+    (productId, quantity, packOption) =>
+      runMutation(() => cartApi.updateCartItem(productId, quantity, packOption)),
     [runMutation]
   );
   const removeItem = useCallback(

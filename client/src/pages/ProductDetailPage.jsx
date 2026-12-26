@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
 import { APP_NAME } from '../utils/constants.js';
 import { formatPrice, getProductPrice, getStockLabel } from '../utils/catalog.js';
 import { resolveImageUrl } from '../utils/imageUrl.js';
+import { FISH_PACK_OPTIONS, getPackUnits, isFishCategory } from '../utils/packOptions.js';
 
 export default function ProductDetailPage() {
   const { slug = '' } = useParams();
@@ -18,6 +19,7 @@ export default function ProductDetailPage() {
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [selectedImage, setSelectedImage] = useState('');
+  const [packOption, setPackOption] = useState('single');
 
   useDocumentTitle(product ? `${product.name} | ${APP_NAME}` : `Product | ${APP_NAME}`);
 
@@ -83,6 +85,12 @@ export default function ProductDetailPage() {
   const price = getProductPrice(product);
   const stock = getStockLabel(product);
   const images = Array.isArray(product?.images) ? product.images : [];
+  const showFishPacks = isFishCategory(categoryName, categorySlug);
+  const activePack = showFishPacks ? packOption : 'single';
+  const packUnits = getPackUnits(activePack);
+  const stockQuantity = Number(product?.stockQuantity) || 0;
+  const displayCurrentPrice = price.current * packUnits;
+  const displayOriginalPrice = price.hasDiscount ? price.original * packUnits : null;
 
   return (
     <div className="container">
@@ -151,16 +159,44 @@ export default function ProductDetailPage() {
 
             <div className="product-detail-content">
               <div className="product-price-row product-price-row-large" aria-label="Price">
-                <span className="product-price-current">{formatPrice(price.current)}</span>
-                {price.hasDiscount ? (
-                  <span className="product-price-original">{formatPrice(price.original)}</span>
+                <span className="product-price-current">{formatPrice(displayCurrentPrice)}</span>
+                {displayOriginalPrice !== null ? (
+                  <span className="product-price-original">{formatPrice(displayOriginalPrice)}</span>
                 ) : null}
               </div>
 
               <p className={`product-stock ${stock.inStock ? 'is-in-stock' : 'is-out-of-stock'}`}>
                 {stock.label}
               </p>
-              <AddToCartButton product={product} />
+
+              {showFishPacks ? (
+                <div className="product-detail-packs" role="group" aria-label="Select fish option">
+                  <p className="product-detail-packs-label">Choose option</p>
+                  <div className="pack-selector pack-selector-detail">
+                    {FISH_PACK_OPTIONS.map((option) => {
+                      const disabled = stockQuantity > 0 && stockQuantity < option.units;
+                      const isSelected = activePack === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={isSelected ? 'pack-option-btn pack-option-btn-lg is-selected' : 'pack-option-btn pack-option-btn-lg'}
+                          aria-pressed={isSelected}
+                          disabled={disabled}
+                          onClick={() => setPackOption(option.id)}
+                        >
+                          <strong>{option.label}</strong>
+                          <span className="pack-option-detail">
+                            {option.detail} · {formatPrice(price.current * option.units)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              <AddToCartButton product={product} packOption={activePack} />
 
               <div className="product-detail-section">
                 <h2>Description</h2>
