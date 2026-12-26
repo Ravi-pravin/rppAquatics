@@ -207,13 +207,13 @@
 }
 
 .order-status-pill.is-in-process {
-  background: #fef5e7;
-  color: #8a5300;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
 }
 
 .order-status-pill.is-delivered {
   background: var(--sage-light);
-  color: var(--stock-in, var(--forest-dark));
+  color: var(--mint);
 }
 
 .order-status-pill.is-cancelled {
