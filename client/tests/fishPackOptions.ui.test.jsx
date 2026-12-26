@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
   addItem: vi.fn(),
+  updateItem: vi.fn(),
   auth: { isAuthenticated: true, user: { id: 'u1', role: 'customer', name: 'Buyer' } },
-  cart: { isLoading: false, isMutating: false },
+  cart: { cart: { items: [] }, isLoading: false, isMutating: false },
 }));
 
 vi.mock('../src/hooks/useAuth.js', () => ({
@@ -16,6 +17,7 @@ vi.mock('../src/hooks/useCart.js', () => ({
   useCart: () => ({
     ...mocks.cart,
     addItem: mocks.addItem,
+    updateItem: mocks.updateItem,
   }),
 }));
 
@@ -23,6 +25,8 @@ import ProductCard from '../src/components/ProductCard.jsx';
 
 afterEach(() => {
   mocks.addItem.mockReset();
+  mocks.updateItem.mockReset();
+  mocks.cart = { cart: { items: [] }, isLoading: false, isMutating: false };
   cleanup();
 });
 
@@ -84,5 +88,33 @@ describe('Fish Pair (1M+1F) and Trio (1M+2F) options on ProductCard', () => {
 
     expect(screen.queryByRole('button', { name: /Pair/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Trio/i })).toBeNull();
+  });
+
+  it('changes button text to Added to cart when product is in cart, and offers Update when switching Fish pack', async () => {
+    mocks.cart = {
+      cart: {
+        items: [{ productId: 'fish-1', packOption: 'single', quantity: 1 }],
+      },
+      isLoading: false,
+      isMutating: false,
+    };
+    mocks.updateItem.mockResolvedValue({});
+
+    render(
+      <MemoryRouter>
+        <ProductCard product={fishProduct} categoryName="Fish" />
+      </MemoryRouter>
+    );
+
+    const addedLink = screen.getByRole('link', { name: 'Added to cart' });
+    expect(addedLink.getAttribute('href')).toBe('/cart');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pair (1M+1F)' }));
+    const updateBtn = screen.getByRole('button', { name: 'Update to Pair' });
+    fireEvent.click(updateBtn);
+
+    await waitFor(() => {
+      expect(mocks.updateItem).toHaveBeenCalledWith('fish-1', 1, 'pair');
+    });
   });
 });

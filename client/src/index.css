@@ -195,6 +195,20 @@ h2 {
   color: var(--forest-dark);
 }
 
+.button-in-cart {
+  border-color: var(--emerald);
+  background: var(--sage-light);
+  color: var(--forest-dark);
+}
+
+.button-in-cart:hover,
+.button-in-cart:focus-visible {
+  background: var(--bg-sage);
+  border-color: var(--forest-dark);
+  color: var(--forest-dark);
+  transform: translateY(-1px);
+}
+
 .button-hero-secondary {
   border-color: rgba(255, 255, 255, 0.55);
   background: rgba(255, 255, 255, 0.14);
