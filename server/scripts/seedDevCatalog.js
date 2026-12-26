@@ -367,6 +367,276 @@ const productsToSeed = [
     isActive: true,
     isFeatured: false,
   },
+  {
+    name: 'Albino Full Red Guppy',
+    slug: 'albino-full-red-guppy',
+    description: 'Striking ruby-red Albino Full Red Guppy ideal for vibrant planted community tanks.',
+    sku: 'RPP-FISH-ALBINO-FULL-RED-GUPPY',
+    price: 250, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/albinoFullRedGuppy.jpg',
+        altText: 'Albino Full Red Guppy freshwater aquarium fish',
+      },
+    ],
+    stockQuantity: 15, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Orange Rice Fish',
+    slug: 'orange-rice-fish',
+    description: 'Hardy, peaceful Orange Medaka Rice Fish well suited for nano tanks and patio ponds.',
+    sku: 'RPP-FISH-ORANGE-RICE-FISH',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/orangeRice%20fish.jpg',
+        altText: 'Orange Rice Fish in a freshwater aquarium',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Green Terror',
+    slug: 'green-terror',
+    description: 'Bold, iridescent Green Terror cichlid with metallic green-blue markings for spacious tanks.',
+    sku: 'RPP-FISH-GREEN-TERROR',
+    price: 300, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/greenTerror.webp',
+        altText: 'Green Terror freshwater cichlid fish',
+      },
+    ],
+    stockQuantity: 10, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Blue Rice Fish',
+    slug: 'blue-rice-fish',
+    description: 'Shimmering Blue Medaka Rice Fish that thrives in peaceful planted and nano setups.',
+    sku: 'RPP-FISH-BLUE-RICE-FISH',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/blueRiceFish.avif',
+        altText: 'Blue Rice Fish freshwater aquarium fish',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Jewel Fish',
+    slug: 'jewel-fish',
+    description: 'Vivid red-and-blue spotted Jewel Cichlid that brings striking color to cichlid aquariums.',
+    sku: 'RPP-FISH-JEWEL-FISH',
+    price: 200, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/jewelveFish.webp',
+        altText: 'Jewel Fish freshwater aquarium cichlid',
+      },
+    ],
+    stockQuantity: 12, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Blue Polar Parrot',
+    slug: 'blue-polar-parrot',
+    description: 'Charming, rounded Blue Polar Parrot cichlid with icy-blue stripes and active personality.',
+    sku: 'RPP-FISH-BLUE-POLAR-PARROT',
+    price: 250, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/bluePolarParrot.jpg',
+        altText: 'Blue Polar Parrot freshwater aquarium fish',
+      },
+    ],
+    stockQuantity: 15, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Lamp Eye Tetra',
+    slug: 'lamp-eye-tetra',
+    description: 'Peaceful schooling Lamp Eye Tetra with bright glowing blue eyes for planted tanks.',
+    sku: 'RPP-FISH-LAMP-EYE-TETRA',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/lampEyeTetra.jpg',
+        altText: 'Lamp Eye Tetra schooling freshwater fish',
+      },
+    ],
+    stockQuantity: 25, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'White Polar Parrot',
+    slug: 'white-polar-parrot',
+    description: 'Pearl-white Polar Parrot cichlid with a compact body, easy care, and lively swimming.',
+    sku: 'RPP-FISH-WHITE-POLAR-PARROT',
+    price: 250, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'fish',
+    images: [
+      {
+        url: '/rppProducts/fish/whitePolarParrot.avif',
+        altText: 'White Polar Parrot freshwater aquarium fish',
+      },
+    ],
+    stockQuantity: 15, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Water Wisteria',
+    slug: 'water-wisteria',
+    description: 'Fast-growing lacy green Water Wisteria stem plant great for beginners and water clarity.',
+    sku: 'RPP-PLANT-WATER-WISTERIA',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
+    images: [
+      {
+        url: '/rppProducts/plants/Wisteria.jpg',
+        altText: 'Water Wisteria freshwater aquarium plant',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Red Cabomba Plant',
+    slug: 'red-cabomba-plant',
+    description: 'Feathery reddish-bronze Red Cabomba background stem plant for lush planted aquascapes.',
+    sku: 'RPP-PLANT-RED-CABOMBA',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
+    images: [
+      {
+        url: '/rppProducts/plants/redCabombaplant.avif',
+        altText: 'Red Cabomba freshwater aquarium plant',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Duckweed Large',
+    slug: 'duckweed-large',
+    description: 'Natural floating large-leaf Duckweed that absorbs excess nutrients and shades shy fish.',
+    sku: 'RPP-PLANT-DUCKWEED-LARGE',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
+    images: [
+      {
+        url: '/rppProducts/plants/duckweedLarge.webp',
+        altText: 'Large Duckweed floating aquarium plant',
+      },
+    ],
+    stockQuantity: 25, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Duckweed Small',
+    slug: 'duckweed-small',
+    description: 'Fine floating small-leaf Duckweed ideal for nano aquariums, shrimp tanks, and fry cover.',
+    sku: 'RPP-PLANT-DUCKWEED-SMALL',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
+    images: [
+      {
+        url: '/rppProducts/plants/duckweedSmall.jpg',
+        altText: 'Small Duckweed floating aquarium plant',
+      },
+    ],
+    stockQuantity: 25, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Green Cabomba Plant',
+    slug: 'green-cabomba-plant',
+    description: 'Bright green fan-leafed Green Cabomba stem plant that oxygenates water and shelters fish.',
+    sku: 'RPP-PLANT-GREEN-CABOMBA',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'plants',
+    images: [
+      {
+        url: '/rppProducts/plants/greenCabombaplant.jpg',
+        altText: 'Green Cabomba freshwater aquarium plant',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Assassin Snail',
+    slug: 'assassin-snail',
+    description: 'Striped freshwater Assassin Snail that naturally helps control pest snail populations.',
+    sku: 'RPP-SNAIL-ASSASSIN',
+    price: 150, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'snails',
+    images: [
+      {
+        url: '/rppProducts/snails/assassinSnails.avif',
+        altText: 'Assassin Snail in a freshwater aquarium',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
+  {
+    name: 'Red Ramshorn Snail',
+    slug: 'red-ramshorn-snail',
+    description: 'Colorful Red Ramshorn Snail that grazes on algae and leftover food in planted tanks.',
+    sku: 'RPP-SNAIL-RED-RAMSHORN',
+    price: 100, // PLACEHOLDER price
+    discountPrice: null,
+    categorySlug: 'snails',
+    images: [
+      {
+        url: '/rppProducts/snails/redRamsHornSnail.jpeg',
+        altText: 'Red Ramshorn Snail in a freshwater aquarium',
+      },
+    ],
+    stockQuantity: 20, // PLACEHOLDER stock
+    isActive: true,
+    isFeatured: false,
+  },
 ];
 
 const assertSafeToRun = () => {
