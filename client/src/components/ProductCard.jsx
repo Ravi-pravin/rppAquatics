@@ -27,11 +27,10 @@ export default function ProductCard({ product, categoryName }) {
             <span>RPP</span>
           </div>
         )}
-        {product.isFeatured ? <span className="product-badge">Featured</span> : null}
+        <span className="product-badge">{categoryName || 'Aquatics'}</span>
       </Link>
 
       <div className="product-card-body">
-        <p className="product-category-label">{categoryName || 'Aquatics'}</p>
         <h3 className="product-card-title">
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
         </h3>
