@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CartItem from '../components/CartItem.jsx';
 import CartSummary from '../components/CartSummary.jsx';
+import OrderHistorySection from '../components/OrderHistorySection.jsx';
 import PageIntro from '../components/PageIntro.jsx';
 import { useCart } from '../hooks/useCart.js';
 import { useDocumentTitle } from '../hooks/useDocumentTitle.js';
@@ -100,6 +101,14 @@ export default function CartPage() {
           Try again
         </button>
       ) : null}
+
+      <OrderHistorySection
+        heading="Your order history"
+        description="Track orders in process before arrival, delivered orders, and cancelled orders."
+        limit={5}
+        showViewAllLink
+        emptyBrowseCta={false}
+      />
     </div>
   );
 }

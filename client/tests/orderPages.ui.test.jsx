@@ -27,6 +27,7 @@ vi.mock('../src/api/adminApi.js', () => ({
   updateOrderStatus: mocks.updateOrderStatus,
 }));
 
+import CartPage from '../src/pages/CartPage.jsx';
 import CheckoutPage from '../src/pages/CheckoutPage.jsx';
 import OrderDetailPage from '../src/pages/OrderDetailPage.jsx';
 import OrderHistoryPage from '../src/pages/OrderHistoryPage.jsx';
@@ -187,6 +188,56 @@ describe('customer order pages', () => {
     expect(screen.getByText('Java Fern')).toBeTruthy();
     expect(screen.getByRole('complementary').textContent).toContain('12 Example Road');
     expect(screen.queryByRole('button', { name: /pay now/i })).toBeNull();
+  });
+
+  it('filters order history by In process, Delivered, and Cancelled tabs on Orders and Cart pages', async () => {
+    const deliveredOrder = { ...pendingOrder, id: 'order-d', orderNumber: 'RPP-DELIVERED-1', status: 'delivered' };
+    const cancelledOrder = { ...pendingOrder, id: 'order-c', orderNumber: 'RPP-CANCELLED-1', status: 'cancelled' };
+    const counts = { all: 3, in_process: 1, delivered: 1, cancelled: 1 };
+
+    mocks.listOrders.mockImplementation(async (params) => {
+      if (params?.statusGroup === 'in_process') {
+        return { orders: [pendingOrder], counts, pagination: { page: 1, limit: params.limit, total: 1, totalPages: 1 } };
+      }
+      if (params?.statusGroup === 'delivered') {
+        return { orders: [deliveredOrder], counts, pagination: { page: 1, limit: params.limit, total: 1, totalPages: 1 } };
+      }
+      if (params?.statusGroup === 'cancelled') {
+        return { orders: [cancelledOrder], counts, pagination: { page: 1, limit: params.limit, total: 1, totalPages: 1 } };
+      }
+      return {
+        orders: [pendingOrder, deliveredOrder, cancelledOrder],
+        counts,
+        pagination: { page: 1, limit: params.limit, total: 3, totalPages: 1 },
+      };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/cart']}>
+        <CartPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Your order history')).toBeTruthy();
+    expect(await screen.findByText('RPP-ORDER-0001')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: /In process/i }));
+    await waitFor(() => {
+      expect(mocks.listOrders).toHaveBeenCalledWith({ page: 1, limit: 5, statusGroup: 'in_process' });
+    });
+    expect(await screen.findByText('RPP-ORDER-0001')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Delivered/i }));
+    await waitFor(() => {
+      expect(mocks.listOrders).toHaveBeenCalledWith({ page: 1, limit: 5, statusGroup: 'delivered' });
+    });
+    expect(await screen.findByText('RPP-DELIVERED-1')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Cancelled/i }));
+    await waitFor(() => {
+      expect(mocks.listOrders).toHaveBeenCalledWith({ page: 1, limit: 5, statusGroup: 'cancelled' });
+    });
+    expect(await screen.findByText('RPP-CANCELLED-1')).toBeTruthy();
   });
 });
 

@@ -549,4 +549,61 @@ describe('Orders API', () => {
     assert.equal(unchanged.items[0].productName, product.name);
     assert.equal(unchanged.shippingAddress.city, SHIPPING_ADDRESS.city);
   });
+
+  it('filters customer orders by statusGroup (in_process, delivered, cancelled) and returns accurate counts', async () => {
+    const buyer = await createUser({ name: 'History Buyer', email: 'order-groups@example.com' });
+    const product = await createProduct({ stockQuantity: 10 });
+
+    const createOrderWithStatus = async (status) => {
+      await createCart(buyer, [{ product: product._id, quantity: 1 }]);
+      const res = await orderRequest(buyer);
+      const id = res.body.data.order.id;
+      if (status !== 'pending') {
+        await Order.updateOne({ _id: id }, { $set: { status } });
+      }
+      return id;
+    };
+
+    const pendingId = await createOrderWithStatus('pending');
+    const shippedId = await createOrderWithStatus('shipped');
+    const deliveredId = await createOrderWithStatus('delivered');
+    const cancelledId = await createOrderWithStatus('cancelled');
+
+    const allRes = await authedRequest('/api/v1/orders', { user: buyer });
+    assert.equal(allRes.status, 200);
+    assert.deepEqual(allRes.body.data.counts, {
+      all: 4,
+      in_process: 2,
+      delivered: 1,
+      cancelled: 1,
+    });
+    assert.equal(allRes.body.data.orders.length, 4);
+
+    const inProcessRes = await authedRequest('/api/v1/orders?statusGroup=in_process', {
+      user: buyer,
+    });
+    assert.equal(inProcessRes.status, 200);
+    assert.deepEqual(
+      inProcessRes.body.data.orders.map((o) => o.id).sort(),
+      [pendingId, shippedId].sort()
+    );
+
+    const deliveredRes = await authedRequest('/api/v1/orders?statusGroup=delivered', {
+      user: buyer,
+    });
+    assert.equal(deliveredRes.status, 200);
+    assert.deepEqual(
+      deliveredRes.body.data.orders.map((o) => o.id),
+      [deliveredId]
+    );
+
+    const cancelledRes = await authedRequest('/api/v1/orders?statusGroup=cancelled', {
+      user: buyer,
+    });
+    assert.equal(cancelledRes.status, 200);
+    assert.deepEqual(
+      cancelledRes.body.data.orders.map((o) => o.id),
+      [cancelledId]
+    );
+  });
 });

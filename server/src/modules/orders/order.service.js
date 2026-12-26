@@ -4,7 +4,12 @@ import ApiError from '../../utils/ApiError.js';
 import { parseMoneyToMinorUnits } from '../../utils/money.js';
 import Cart from '../cart/cart.model.js';
 import Product from '../products/product.model.js';
-import Order, { resolveOrderStatus } from './order.model.js';
+import Order, {
+  ACTIVE_ORDERS_FILTER,
+  ORDER_EFFECTIVE_STATUS_EXPR,
+  buildOrderStatusFilter,
+  resolveOrderStatus,
+} from './order.model.js';
 
 const toMinorUnits = (amount) => {
   const minorUnits = parseMoneyToMinorUnits(amount);
@@ -244,16 +249,55 @@ export const createOrderFromCart = async (
   }
 };
 
-export const listOrdersForUser = async (userId, { page, limit }) => {
+const buildUserOrderFilter = (userId, statusGroup) => {
+  if (statusGroup === 'in_process') {
+    return { $and: [{ user: userId }, ACTIVE_ORDERS_FILTER] };
+  }
+  if (statusGroup === 'delivered') {
+    return { $and: [{ user: userId }, buildOrderStatusFilter('delivered')] };
+  }
+  if (statusGroup === 'cancelled') {
+    return { $and: [{ user: userId }, buildOrderStatusFilter('cancelled')] };
+  }
+  return { user: userId };
+};
+
+export const listOrdersForUser = async (userId, { page, limit, statusGroup = 'all' }) => {
   const skip = (page - 1) * limit;
-  const [orders, total] = await Promise.all([
-    Order.find({ user: userId }).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
-    Order.countDocuments({ user: userId }),
+  const filter = buildUserOrderFilter(userId, statusGroup);
+  const [orders, total, statusBuckets] = await Promise.all([
+    Order.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
+    Order.countDocuments(filter),
+    Order.aggregate([
+      { $match: { user: userId } },
+      { $project: { effectiveStatus: ORDER_EFFECTIVE_STATUS_EXPR } },
+      { $group: { _id: '$effectiveStatus', count: { $sum: 1 } } },
+    ]),
   ]);
+
+  const counts = {
+    all: 0,
+    in_process: 0,
+    delivered: 0,
+    cancelled: 0,
+  };
+  for (const bucket of statusBuckets) {
+    const count = bucket.count || 0;
+    counts.all += count;
+    if (bucket._id === 'delivered') {
+      counts.delivered += count;
+    } else if (bucket._id === 'cancelled') {
+      counts.cancelled += count;
+    } else {
+      counts.in_process += count;
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return {
     orders: orders.map(toOrderResponse),
+    counts,
     pagination: {
       page,
       limit,

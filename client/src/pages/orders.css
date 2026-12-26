@@ -88,6 +88,88 @@
   gap: 1rem;
 }
 
+.cart-orders-section {
+  margin-top: 2.75rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.cart-orders-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.cart-orders-header h2 {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  color: var(--forest);
+}
+
+.cart-orders-header p {
+  margin: 0;
+}
+
+.order-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1.25rem;
+}
+
+.order-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.order-tab:hover,
+.order-tab:focus-visible {
+  border-color: var(--forest);
+  background: var(--color-surface-soft);
+}
+
+.order-tab.is-active {
+  border-color: var(--emerald);
+  background: var(--emerald);
+  color: var(--white);
+}
+
+.order-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  color: var(--forest);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.order-tab.is-active .order-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--white);
+}
+
 .order-card-heading,
 .order-card-meta {
   display: flex;
@@ -97,16 +179,57 @@
   gap: 0.75rem 1rem;
 }
 
-.order-card-heading h2 {
-  margin-bottom: 0.25rem;
-  font-size: 1.2rem;
+.order-card-heading h2,
+.order-card-heading h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.order-card-heading p {
+  margin: 0;
+}
+
+.order-card-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.order-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.order-status-pill.is-in-process {
+  background: #fef5e7;
+  color: #8a5300;
+}
+
+.order-status-pill.is-delivered {
+  background: var(--sage-light);
+  color: var(--forest-dark);
+}
+
+.order-status-pill.is-cancelled {
+  background: #fdecec;
+  color: #9b2221;
 }
 
 .order-card-meta {
   justify-content: flex-start;
   margin: 0.75rem 0 1rem;
   color: var(--color-muted);
-  text-transform: capitalize;
+}
+
+.order-items-preview {
+  color: var(--color-text);
+  font-size: 0.92rem;
 }
 
 .order-detail-grid {
